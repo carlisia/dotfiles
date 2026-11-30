@@ -1,7 +1,7 @@
 # Git rebase workflow: sync branch with master
 # master checkout → pull → branch checkout → rebase master → init submodules
 
-function gr --description "Rebase a carlisia/ branch on master"
+function gtm --description "Rebase a carlisia/ branch on master"
     # Check we're in a git repo
     if not git rev-parse --git-dir &>/dev/null
         echo "🚫 Not a git repository"

@@ -254,6 +254,7 @@ return {
     lazy = false,
     opts = require("configs.snacks").opts,
     keys = require("configs.snacks").keys,
+    config = require("configs.snacks").config,
   },
   {
     "echasnovski/mini.nvim",

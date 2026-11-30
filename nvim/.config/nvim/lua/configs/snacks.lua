@@ -765,4 +765,27 @@ M.keys = {
   },
 }
 
+-- Snacks hides an image placement when its buffer leaves every window
+-- (placement.lua M:hide sets self.hidden = true) but nothing ever calls M:show(),
+-- so an image opened as a file renders blank after switching buffers and coming
+-- back. Clear the flag once a window shows the buffer again; hidden is part of the
+-- compared state, so this forces a real re-render. Each placement captures
+-- self.update at creation, so this must run before the first image opens.
+-- Drop once https://github.com/folke/snacks.nvim/pull/2635 lands.
+local function fix_image_reshow()
+  local P = require("snacks.image.placement")
+  local update = P.update
+  function P:update()
+    if self.hidden and self:ready() and #self:wins() > 0 then
+      self.hidden = false
+    end
+    return update(self)
+  end
+end
+
+function M.config(_, opts)
+  require("snacks").setup(opts)
+  fix_image_reshow()
+end
+
 return M

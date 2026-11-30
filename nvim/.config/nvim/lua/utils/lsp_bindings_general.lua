@@ -27,17 +27,64 @@ local _, snacks = pcall(require, "snacks")
 
 -- Runs a go.nvim command from the buffer's go.mod dir, then restores the cwd. go.nvim
 -- spawns `go test` in nvim's cwd, which may be a repo root with the module in a subdir.
+-- cmd is an Ex command string or a function.
 local function in_go_module(cmd)
+  local run = type(cmd) == "function" and cmd or function() vim.cmd(cmd) end
   local root = vim.fs.root(0, "go.mod")
   if not root then
-    return vim.cmd(cmd)
+    return run()
   end
   local prev = vim.fn.getcwd(-1, -1)
   vim.cmd.cd(root)
-  local ok, err = pcall(vim.cmd, cmd)
+  local ok, err = pcall(run)
   vim.cmd.cd(prev)
   if not ok then
     error(err)
+  end
+end
+
+-- Names in the current buffer that `go test` treats as tests: Test, Example or Fuzz
+-- followed by end-of-name or a non-lowercase letter. GoTestFile matches by substring,
+-- so it picks helpers like newTestClient and runs nothing.
+local function go_buffer_test_names()
+  local names = {}
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    local name = line:match "^func%s+(%u[%w_]*)%s*%("
+    if name then
+      for _, prefix in ipairs { "Test", "Example", "Fuzz" } do
+        local rest = name:sub(#prefix + 1)
+        if name:sub(1, #prefix) == prefix and not rest:match "^%l" then
+          table.insert(names, name)
+          break
+        end
+      end
+    end
+  end
+  return names
+end
+
+-- Returns a function that runs `go test` in go.nvim's float, from the module root.
+-- scope "file" runs the buffer's tests, or its whole package when it has none, such
+-- as a helpers file; "package" runs the buffer's package; "project" runs ./... .
+-- flags, such as "-v" or "-race", go right after `go test`.
+local function go_test(scope, flags)
+  return function()
+    local root = vim.fs.root(0, "go.mod") or vim.fn.getcwd()
+    local dir = vim.fs.relpath(root, vim.fn.expand "%:p:h") or "."
+    local pkg = "./" .. (dir == "." and "" or dir)
+    local cmd = "go test" .. (flags and " " .. flags or "")
+    if scope == "project" then
+      cmd = cmd .. " ./..."
+    else
+      cmd = cmd .. " " .. pkg
+      local names = scope == "file" and go_buffer_test_names() or {}
+      if #names > 0 then
+        cmd = cmd .. " -run '^(" .. table.concat(names, "|") .. ")$'"
+      end
+    end
+    in_go_module(function()
+      require("go.term").run { cmd = cmd, autoclose = false }
+    end)
   end
 end
 M.lsp = {
@@ -56,7 +103,13 @@ M.lsp = {
   },
   definition = {
     function()
-      snacks.picker.lsp_definitions()
+      -- The global picker filter has cwd = true, which drops every result outside the
+      -- cwd, so Go stdlib definitions (under GOROOT) vanish. Lift it for Go only.
+      if vim.bo.filetype == "go" then
+        snacks.picker.lsp_definitions { filter = { cwd = false } }
+      else
+        snacks.picker.lsp_definitions()
+      end
     end,
     "Definition",
   },
@@ -80,7 +133,12 @@ M.lsp = {
   },
   type_definition = {
     function()
-      snacks.picker.lsp_type_definitions()
+      -- Same cwd filter lift as definition above, so stdlib types resolve in Go.
+      if vim.bo.filetype == "go" then
+        snacks.picker.lsp_type_definitions { filter = { cwd = false } }
+      else
+        snacks.picker.lsp_type_definitions()
+      end
     end,
     "Type definition",
   },
@@ -141,6 +199,11 @@ M.go_keys = {
   ti = "\\t",
   tf = "<leader>tf",
   tF = "<leader>tF",
+  tp = "<leader>tp",
+  tP = "<leader>tP",
+  tr = "<leader>tr",
+  tvf = "<leader>tvf",
+  tvF = "<leader>tvF",
   tm = "<leader>tm",
   ts = "<leader>ts",
   tt = "<leader>tt",
@@ -183,7 +246,18 @@ M.go = {
     mw = { "<cmd>GoModWhy<cr>", "go mod why" },
 
     ra = { "<cmd>GoAddTag<cr>", "Add struct tags" },
-    rb = { "<cmd>GoBuild<cr>", "Build" },
+    rb = {
+      -- Runs in go.nvim's float, not GoBuild: GoBuild drops flags like -v, and its job
+      -- runner reports any stderr as a failure, where `go build -v` lists packages. -v
+      -- names only packages it compiles, so a cached build is silent; `go list` names
+      -- every package `./...` covered.
+      function()
+        in_go_module(
+          "lua require('go.term').run({ cmd = 'go build -v ./... && go list ./... && echo build ok', autoclose = false })"
+        )
+      end,
+      "Build all packages in module (verbose)",
+    },
     rC = { "<cmd>GoClearTag<cr>", "Clear all struct tags" },
     rc = { "<cmd>GoCmt<cr>", "Add comment" },
     rd = { "<cmd>GoDoc<cr>", "Show documentation for identifier" },
@@ -214,8 +288,13 @@ M.go = {
     ta = { "<cmd>GoAddTest<cr>", "Add unit test for function" },
     tc = { function() in_go_module "GoCoverage" end, "Run test coverage" },
     ti = { "<cmd>GoAlt<cr>", "Toggle 'test/implementation'" },
-    tF = { function() in_go_module "GoTestFile" end, "Test current file" },
+    tF = { go_test("file"), "Test current file" },
+    tp = { go_test("package"), "Test current package" },
+    tP = { go_test("project"), "Test entire project" },
+    tr = { go_test("project", "-race"), "Test entire project (race)" },
     tf = { function() in_go_module "GoTestFunc" end, "Test current function" },
+    tvF = { go_test("file", "-v"), "Test current file (verbose)" },
+    tvf = { function() in_go_module "GoTestFunc -v" end, "Test current function (verbose)" },
     tm = { "<cmd>GoMockGen<cr>", "Generate mocks" },
     ts = { function() in_go_module "GoTestSum" end, "Run tests with summary" },
     tt = {

@@ -104,6 +104,7 @@ end
 alias lg="lazygit"
 alias s="git add . && git stash"
 alias ggsl "git shortlog --summary --numbered"
+alias gr="git reset"
 
 # Visual Studio Code – path escape
 alias code="/Applications/Visual\ Studio\ Code.app/Contents/Resources/app/bin/code"

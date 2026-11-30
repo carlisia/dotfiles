@@ -108,6 +108,7 @@ M.clue = {
     { mode = "n", keys = "<leader>m", desc = "-- Go mod..." },
     { mode = "n", keys = "<leader>r", desc = "-- Code run..." },
     { mode = "n", keys = "<leader>t", desc = "-- Code test..." },
+    { mode = "n", keys = "<leader>tv", desc = "Verbose..." },
     { mode = "n", keys = "<leader>u", desc = "-- Code utils..." },
     -- Images/markdown
     { mode = "n", keys = "<leader>o", desc = "-- Obsidian..." },
@@ -217,7 +218,7 @@ local function gitsigns_staged_integration()
     group = augroup,
     pattern = "GitSignsUpdate",
     callback = function()
-      pcall(MiniMap.refresh, {}, { lines = false, scrollbar = false })
+      pcall(require("mini.map").refresh, {}, { lines = false, scrollbar = false })
     end,
     desc = "Refresh mini.map on GitSignsUpdate (staged)",
   })
@@ -234,7 +235,7 @@ local function gitsigns_staged_integration()
       return {}
     end
 
-    local buf = MiniMap.current.buf_data.source
+    local buf = require("mini.map").current.buf_data.source
     local bcache = gs_cache.cache[buf]
     if bcache == nil or bcache.hunks_staged == nil then
       return {}
@@ -263,7 +264,7 @@ local function gitsigns_committed_integration()
     if not ok then
       return {}
     end
-    local buf = MiniMap.current.buf_data.source
+    local buf = require("mini.map").current.buf_data.source
     if not buf then
       return {}
     end
@@ -308,7 +309,7 @@ M.sessions = {
           for _, win in ipairs(vim.api.nvim_list_wins()) do
             local buf = vim.api.nvim_win_get_buf(win)
             local name = vim.api.nvim_buf_get_name(buf)
-            local bt = vim.api.nvim_buf_get_option(buf, "buftype")
+            local bt = vim.bo[buf].buftype
 
             if name == "" and bt == "" then
               pcall(vim.api.nvim_win_close, win, true)

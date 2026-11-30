@@ -115,7 +115,10 @@ function M.refresh(bufnr)
       -- (added since). Treat the base as empty so the whole file counts as
       -- committed history, minus whatever is still uncommitted.
       local base_text = (res.code == 0 and res.stdout) or ""
-      local hunks = vim.diff(base_text, buftext, { result_type = "indices" }) or {}
+      -- Nvim builds without vim.text.diff expose the same function as vim.diff.
+      ---@diagnostic disable-next-line: deprecated
+      local diff = (vim.text and vim.text.diff) or vim.diff
+      local hunks = diff(base_text, buftext, { result_type = "indices" }) or {} --[[@as integer[][] ]]
       local skip = uncommitted_lines(bufnr)
       local map = {}
       for _, h in ipairs(hunks) do

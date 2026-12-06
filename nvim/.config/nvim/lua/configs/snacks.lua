@@ -433,11 +433,11 @@ M.keys = {
     desc = "Smart open",
   },
   {
-    "<leader>ff",
+    "<leader>fa",
     function()
       Snacks.picker.files()
     end,
-    desc = "Find files",
+    desc = "Find alphabetical",
   },
   {
     "<leader>fc",

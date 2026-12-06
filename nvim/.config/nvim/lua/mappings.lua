@@ -4,16 +4,16 @@ local map = vim.keymap.set
 local unmap = vim.keymap.del
 
 -- Normal mode move cursor to end of pasted text
-map("n", "p", "p`]", { noremap = true })
-map("n", "P", "P`]", { noremap = true })
+map("n", "p", "p`]", { noremap = true, desc = "Paste after, cursor to end" })
+map("n", "P", "P`]", { noremap = true, desc = "Paste before, cursor to end" })
 
 -- Visual mode move cursor to end of pasted text
-map("v", "p", "p`]", { noremap = true })
-map("v", "P", "P`]", { noremap = true })
+map("v", "p", "p`]", { noremap = true, desc = "Paste over, cursor to end" })
+map("v", "P", "P`]", { noremap = true, desc = "Paste over, keep register, cursor to end" })
 
 map("n", "<leader>;", ":", { desc = "CMD enter command mode" })
-map("i", "jk", "<ESC>")
-map("i", "kj", "<ESC>")
+map("i", "jk", "<ESC>", { desc = "Exit insert mode" })
+map("i", "kj", "<ESC>", { desc = "Exit insert mode" })
 map("n", "<Esc>", "<cmd>noh<CR>", { desc = "Clear highlights" })
 map({ "n", "v" }, "\\a", toggles.autocomplete, { desc = "Toggle 'autocomplete'" })
 map({ "n", "v" }, "\\u", "<Cmd>DBUIToggle<CR>", { desc = "Toggle 'DB ui'" })
@@ -23,8 +23,8 @@ map({ "n", "v" }, "\\Q", toggles.quickfix, { desc = "Toggle 'quickfix'" })
 unmap({ "n", "v", "o" }, "gc")
 unmap("n", "gcc")
 
-map({ "n", "v" }, "<Tab>", "za")
-map({ "n", "v" }, "U", "<C-r>")
+map({ "n", "v" }, "<Tab>", "za", { desc = "Toggle fold" })
+map({ "n", "v" }, "U", "<C-r>", { desc = "Redo" })
 
 ---- nvchad theme switcher
 map("n", "<leader>v", function()
@@ -79,15 +79,22 @@ map("n", "<leader>bt", ":b#<CR>", { desc = "Toggle buffers" })
 map("n", "<leader>fs", "<cmd>normal! ggVG<CR>", { desc = "Select all" })
 map("n", "<leader>fy", ":%y+<CR>", { desc = "Yank all" })
 map("n", "<leader>fp", 'gg"_dG"+P', { desc = "Replace all" })
-map("n", "<leader>fP", function()
-  local path = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":~:.")
-  if path == "" then
-    vim.notify("No file path to copy", vim.log.levels.INFO)
-    return
+-- copy_path copies the current buffer's file path, shaped by the fnamemodify()
+-- modifier mods, to the system clipboard.
+local function copy_path(mods)
+  return function()
+    local name = vim.api.nvim_buf_get_name(0)
+    if name == "" then
+      vim.notify("No file path to copy", vim.log.levels.INFO)
+      return
+    end
+    local path = vim.fn.fnamemodify(name, mods)
+    vim.fn.setreg("+", path)
+    vim.notify("Copied: " .. path, vim.log.levels.INFO)
   end
-  vim.fn.setreg("+", path)
-  vim.notify("Copied: " .. path, vim.log.levels.INFO)
-end, { desc = "Copy relative file path" })
+end
+map("n", "<leader>ff", copy_path ":p", { desc = "Copy full file path" })
+map("n", "<leader>fF", copy_path ":~:.", { desc = "Copy relative file path" })
 map("n", "<C-s>", "<cmd>w<CR>", { desc = "Save file" })
 
 map("n", "<leader>f%", function()

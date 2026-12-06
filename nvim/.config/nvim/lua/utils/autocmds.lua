@@ -80,6 +80,8 @@ vim.api.nvim_create_autocmd("User", {
     Snacks.toggle.inlay_hints():map "\\y"
     Snacks.toggle.indent():map "\\I"
     Snacks.toggle.dim():map "\\D"
+    -- Mouse off frees the terminal's native text selection; on restores the configured mode:
+    Snacks.toggle.option("mouse", { name = "Mouse", off = "", on = vim.o.mouse ~= "" and vim.o.mouse or "a" }):map "\\j"
   end,
 })
 

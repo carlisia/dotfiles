@@ -274,6 +274,22 @@ return {
       vim.api.nvim_create_user_command("ThemeReset", function()
         require("utils.theme").reset()
       end, { desc = "Reset theme to default" })
+      -- mini.basics' <C-Left>/<C-Right> resize width by 1 column per press; step by 5.
+      -- A count still multiplies: 3<C-Right> widens by 15. <C-Up>/<C-Down> keep
+      -- mini.basics' 1-line height resize.
+      vim.keymap.set("n", "<C-Left>", function()
+        vim.cmd("vertical resize -" .. 5 * vim.v.count1)
+      end, { desc = "Decrease window width" })
+      vim.keymap.set("n", "<C-Right>", function()
+        vim.cmd("vertical resize +" .. 5 * vim.v.count1)
+      end, { desc = "Increase window width" })
+      -- Option+arrows focus the window in that direction, like mini.basics' <C-hjkl>. They
+      -- also work in Terminal mode, where mini.basics starts every terminal.
+      local nt = { "n", "t" }
+      vim.keymap.set(nt, "<M-Left>", "<Cmd>wincmd h<CR>", { desc = "Focus on left window" })
+      vim.keymap.set(nt, "<M-Down>", "<Cmd>wincmd j<CR>", { desc = "Focus on below window" })
+      vim.keymap.set(nt, "<M-Up>", "<Cmd>wincmd k<CR>", { desc = "Focus on above window" })
+      vim.keymap.set(nt, "<M-Right>", "<Cmd>wincmd l<CR>", { desc = "Focus on right window" })
       require("mini.bracketed").setup()
       require("mini.clue").setup(require("configs.mini").clue)
       require("mini.comment").setup(require("configs.mini").comment)

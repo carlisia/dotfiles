@@ -98,6 +98,12 @@ keybind = alt+shift+h=goto_split:left
 keybind = alt+shift+k=goto_split:top
 keybind = alt+shift+j=goto_split:bottom
 
+# The defaults map these to esc:b / esc:f, which Neovim reads as <M-b>/<M-f> (terminal
+# toggles there). Unbound, the terminal receives a real Option+arrow, and Neovim maps
+# <M-Left>/<M-Right> to window focus.
+keybind = alt+arrow_left=unbind
+keybind = alt+arrow_right=unbind
+
 keybind = cmd+shift+m=toggle_split_zoom
 
 # Other

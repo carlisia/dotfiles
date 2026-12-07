@@ -493,6 +493,7 @@ return {
           },
         },
       }
+      require("utils.functions").quiet_img_clip_paste()
     end,
   },
   {

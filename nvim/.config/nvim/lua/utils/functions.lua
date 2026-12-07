@@ -10,7 +10,7 @@ M.show_obsidian_backlinks = function()
 end
 
 -- Called from enter_note callback
-M.set_backlink_count = function(client, note)
+M.set_backlink_count = function(_client, note)
   if not note then
     M.current_backlink_count = 0
     return
@@ -285,6 +285,43 @@ M.select_image = function()
       img_clip.paste_image({ use_absolute_path = false, file_name = item.display }, item.relative_path)
     end,
   }
+end
+
+-- img-clip replaces vim.paste so that a dropped file path or image URL becomes image
+-- markup. It checks every paste of one or two lines that way and warns "Content is not
+-- an image." for each one that is not: it means to keep quiet during a paste by setting
+-- util.verbose, but util.warn reads config.get_opt("verbose") instead. Wrap its
+-- vim.paste so that a paste on the command line skips it and goes to the vim.paste it
+-- replaced, and so that elsewhere its warnings are dropped for the paste's duration;
+-- its errors, and :PasteImage's warnings, still show. Call once, after img-clip loads.
+M.quiet_img_clip_paste = function()
+  local img_clip_paste = vim.paste
+  local original ---@type fun(lines: string[], phase: integer): boolean?
+  for i = 1, math.huge do
+    local name, value = debug.getupvalue(img_clip_paste, i)
+    if not name then
+      break
+    end
+    if name == "original" then
+      original = value
+      break
+    end
+  end
+  local util = require "img-clip.util"
+  ---@diagnostic disable-next-line: duplicate-set-field -- replacing vim.paste is the point
+  vim.paste = function(lines, phase)
+    if original and vim.fn.mode():sub(1, 1) == "c" then
+      return original(lines, phase)
+    end
+    local warn = util.warn
+    util.warn = function() end
+    local ok, result = pcall(img_clip_paste, lines, phase)
+    util.warn = warn
+    if not ok then
+      error(result, 0)
+    end
+    return result
+  end
 end
 
 return M

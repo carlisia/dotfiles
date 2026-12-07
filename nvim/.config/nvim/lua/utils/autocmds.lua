@@ -202,11 +202,23 @@ local hl_bgs = {
   light = { CursorLine = "#eef1f7", Visual = "#cfe0f5", Folded = "#e6e9f0" },
 }
 
-local function theme_bgs()
+-- mini.jump2d labels per theme type: a muted text color on a shade darker than the editor
+-- background, in place of the plugin's bold white on black.
+local jump2d_spot = {
+  dark = { fg = "#9aa7b4", bg = "#141a25" },
+  light = { fg = "#6b7280", bg = "#e4e6ea" },
+}
+
+-- The current base46 theme's type, "dark" or "light"; "dark" when base46 cannot say.
+local function theme_type()
   local ok, ttype = pcall(function()
     return require("base46").get_theme_tb "type"
   end)
-  return hl_bgs[ok and ttype or "dark"] or hl_bgs.dark
+  return (ok and hl_bgs[ttype]) and ttype or "dark"
+end
+
+local function theme_bgs()
+  return hl_bgs[theme_type()]
 end
 
 -- Three-way git sign coloring, applied here (not via base46 hl_add) because
@@ -231,6 +243,10 @@ local function apply_hl_overrides()
   vim.api.nvim_set_hl(0, "GitSignsCommittedAdd", { fg = "#5f7a5f" })
   vim.api.nvim_set_hl(0, "GitSignsCommittedChange", { fg = "#6a6f8a" })
   vim.api.nvim_set_hl(0, "GitSignsCommittedDelete", { fg = "#8a6a6a" })
+
+  local spot = jump2d_spot[theme_type()]
+  vim.api.nvim_set_hl(0, "MiniJump2dSpot", { fg = spot.fg, bg = spot.bg, bold = true })
+  vim.api.nvim_set_hl(0, "MiniJump2dSpotUnique", { link = "MiniJump2dSpot" })
 end
 
 vim.api.nvim_create_autocmd({ "ColorScheme", "VimEnter" }, {

@@ -199,6 +199,18 @@ M.files = {
   },
 }
 
+local jump2d = require "mini.jump2d"
+
+-- Two spots per line: its first and its last non-blank character. A one-character
+-- line gets a single spot, since union() drops duplicates. Blank lines get one spot.
+M.jump2d = {
+  spotter = jump2d.gen_spotter.union(
+    jump2d.gen_spotter.pattern("^%s*%S", "end"),
+    jump2d.gen_spotter.pattern("%S%s*$", "start")
+  ),
+  silent = true,
+}
+
 local minimap = require "mini.map"
 
 -- Custom integration: show staged git changes on the minimap.

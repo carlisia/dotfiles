@@ -241,6 +241,15 @@ cd ~/code/src/github.com/carlisia
 git clone git@github.com:carlisia/dotfiles.git
 ```
 
+### Repo hooks
+
+The repo's git hooks live in `.githooks/`; point git at them once per clone. The pre-commit hook checks staged content only and refuses the commit when any check fails: nvim Lua must be formatted by `nvim/.config/nvim/.stylua.toml` and pass `luacheck` by `nvim/.config/nvim/.luacheckrc`; fish must parse and match `fish_indent`; shell scripts must have no `shellcheck` errors by `shellcheck/.config/shellcheckrc`; JSON, TOML and YAML must parse. It needs `stylua`, `luacheck` (`luarocks install luacheck`), `shellcheck`, `jq` and `yamllint`. `ALL=1 .githooks/pre-commit` runs every check over all tracked files.
+
+```bash
+cd ~/code/src/github.com/carlisia/dotfiles
+git config core.hooksPath .githooks
+```
+
 ### My tools
 
 Install `markin`

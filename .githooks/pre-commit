@@ -1,0 +1,99 @@
+#!/bin/sh
+# Pre-commit checks on staged content: nvim Lua (stylua, luacheck), fish (syntax,
+# fish_indent), shell scripts (shellcheck errors), and JSON/TOML/YAML syntax. Every
+# section runs; any failure refuses the commit. ALL=1 .githooks/pre-commit checks every
+# tracked file in the working tree instead. Bypass once with: git commit --no-verify
+set -f
+nl='
+'
+IFS=$nl
+status=0
+
+# files PATHSPEC...: staged paths matching, or every tracked one under ALL=1.
+files() {
+  if [ -n "${ALL:-}" ]; then
+    git ls-files -- "$@"
+  else
+    git diff --cached --name-only --diff-filter=ACMR -- "$@"
+  fi
+}
+
+# content PATH: the staged copy of PATH, or the working-tree copy under ALL=1.
+content() {
+  if [ -n "${ALL:-}" ]; then cat "$1"; else git show ":$1"; fi
+}
+
+need() {
+  command -v "$1" >/dev/null 2>&1 && return
+  echo "pre-commit: $1 is not installed ($2)" >&2
+  exit 1
+}
+
+fail() {
+  echo "pre-commit: $1" >&2
+  status=1
+}
+
+# Refuse a commit whose staged nvim Lua is not stylua-formatted, by
+# nvim/.config/nvim/.stylua.toml. It checks the staged content, not the
+# working tree. Fix with: stylua nvim/.config/nvim, then stage again.
+config=nvim/.config/nvim/.stylua.toml
+lua=$(files 'nvim/.config/nvim/*.lua')
+if [ -n "$lua" ]; then
+  need stylua "brew install stylua"
+  fmt=0
+  for f in $lua; do
+    content "$f" | stylua --check --config-path "$config" --stdin-filepath "$f" - || fmt=1
+  done
+  [ $fmt -ne 0 ] && fail "run 'stylua nvim/.config/nvim', then stage again"
+
+  # The same staged Lua must pass luacheck, by nvim/.config/nvim/.luacheckrc.
+  need luacheck "luarocks install luacheck"
+  for f in $lua; do
+    content "$f" | luacheck --config nvim/.config/nvim/.luacheckrc --formatter plain \
+      --filename "$f" - || fail "luacheck: $f"
+  done
+fi
+
+# Fish must parse and match fish_indent. Fix with: fish_indent -w FILE.
+fish=$(files '*.fish')
+if [ -n "$fish" ]; then
+  need fish "brew install fish"
+  for f in $fish; do
+    content "$f" | fish -n || fail "fish syntax: $f"
+    content "$f" | fish_indent --check || fail "not fish_indent-formatted: $f"
+  done
+fi
+
+# Shell scripts: *.sh, plus extensionless files whose first line is a sh or bash
+# shebang. Only shellcheck errors refuse the commit, by shellcheck/.config/shellcheckrc.
+shell=$(files '*.sh')
+for f in $(files); do
+  case ${f##*/} in *.*) continue ;; esac
+  content "$f" | head -n 1 | grep -Eq '^#!.*[/ ](ba)?sh( |$)' && shell="$shell$nl$f"
+done
+if [ -n "$shell" ]; then
+  need shellcheck "brew install shellcheck"
+  for f in $shell; do
+    [ -n "$f" ] || continue
+    content "$f" | shellcheck --rcfile shellcheck/.config/shellcheckrc -S error - \
+      || fail "shellcheck: $f"
+  done
+fi
+
+# Config files must parse. cmux.json is JSON with comments, so jq cannot read it.
+for f in $(files '*.json'); do
+  [ "$f" = cmux/.config/cmux/cmux.json ] && continue
+  need jq "brew install jq"
+  content "$f" | jq empty >/dev/null || fail "invalid JSON: $f"
+done
+for f in $(files '*.toml'); do
+  content "$f" | python3 -c 'import sys, tomllib; tomllib.load(sys.stdin.buffer)' \
+    || fail "invalid TOML: $f"
+done
+for f in $(files '*.yaml' '*.yml'); do
+  need yamllint "brew install yamllint"
+  content "$f" | yamllint -d relaxed -f parsable - || fail "yamllint: $f"
+done
+
+exit $status

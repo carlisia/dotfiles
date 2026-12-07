@@ -1,4 +1,3 @@
-
 #!/bin/bash
 
 # File to preview

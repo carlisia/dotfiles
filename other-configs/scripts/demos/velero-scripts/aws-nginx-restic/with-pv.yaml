@@ -29,7 +29,7 @@ metadata:
   labels:
     app: nginx
 spec:
-  storageClassName: 
+  storageClassName:
   accessModes:
     - ReadWriteOnce
   resources:

@@ -1,4 +1,5 @@
 local helper = require "utils.functions"
+require "utils.mermaid_fold"
 
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "markdown", "text", "gitcommit" },
@@ -77,7 +78,18 @@ vim.api.nvim_create_autocmd("User", {
     -- Markdown and other filetypes use conceallevel to make text easier to read:
     Snacks.toggle.option("conceallevel", { off = 0, on = vim.o.conceallevel > 0 and vim.o.conceallevel or 1 }):map "\\v"
     Snacks.toggle.treesitter():map "\\T"
-    Snacks.toggle.inlay_hints():map "\\y"
+    -- Every buffer at once, and the ones opened later; Snacks' own inlay_hints toggle
+    -- changes only the current buffer:
+    Snacks.toggle({
+      id = "inlay_hints",
+      name = "Inlay Hints",
+      get = function()
+        return vim.lsp.inlay_hint.is_enabled()
+      end,
+      set = function(state)
+        vim.lsp.inlay_hint.enable(state)
+      end,
+    }):map "\\y"
     Snacks.toggle.indent():map "\\I"
     Snacks.toggle.dim():map "\\D"
     -- Mouse off frees the terminal's native text selection; on restores the configured mode:

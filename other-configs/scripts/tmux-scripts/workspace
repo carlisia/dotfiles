@@ -2,15 +2,11 @@
 
 SESSION="workspace"
 
-sessions() {
-  echo tmux ls -F '#S'
-}
-
-if $(sessions) =~ $SESSION; then
+if tmux has-session -t "$SESSION" 2>/dev/null; then
   if [ -n "$TMUX" ]; then
-      tmux -2 attach-session -t $SESSION
-  else
       tmux switch-client -t $SESSION
+  else
+      tmux -2 attach-session -t $SESSION
   fi
 else
   echo creating session $SESSION

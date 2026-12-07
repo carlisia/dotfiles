@@ -177,6 +177,11 @@ M.opts = {
   notifier = {
     enabled = true,
     top_down = false, -- place notifications from top to bottom
+    -- Hide the LSP file watcher's ENOENT notice: a server asked to watch a path that
+    -- does not exist, and nothing is wrong. It still lands in the notifier history.
+    filter = function(notif)
+      return not (notif.msg or ""):find "^watch%.watch[a-z]*: ENOENT"
+    end,
   },
   quickfile = {
     enabled = true,

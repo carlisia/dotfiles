@@ -3,9 +3,9 @@
 [manager]
 linemode = "size_and_mtime"
 ratio = [2, 3, 4]
-sort_by = "alphabetical"
+sort_by = "natural"
 sort_reverse = false
-sort_dir_first = true
+sort_dir_first = false
 show_hidden = true
 show_symlink = true
 scrolloff = 8               # Set the scroll offset to 8 from the bottom and top

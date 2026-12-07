@@ -20,7 +20,10 @@ function ttc --description 'Prep and run a staging discovery test case'
     if not aws sts get-caller-identity &>/dev/null
         echo "── Refreshing AWS credentials ──"
         aws sso login
-        or begin; echo "AWS SSO login failed."; return 1; end
+        or begin
+            echo "AWS SSO login failed."
+            return 1
+        end
     end
 
     # Step 1: Destroy main discovery config (keeps integration, IAM role, token intact)
@@ -51,9 +54,9 @@ function ttc --description 'Prep and run a staging discovery test case'
 
         set -l extra_vars
         read -P "🔧 Use custom binary from S3? [y/N] " use_custom
-        if test "$use_custom" = "y" -o "$use_custom" = "Y"
+        if test "$use_custom" = y -o "$use_custom" = Y
             read -P "🔨 Rebuild + upload first? [y/N] " rebuild
-            if test "$rebuild" = "y" -o "$rebuild" = "Y"
+            if test "$rebuild" = y -o "$rebuild" = Y
                 mdbin; or return 1
             end
             set extra_vars -var use_custom_binary=true

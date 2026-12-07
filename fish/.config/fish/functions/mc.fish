@@ -12,7 +12,7 @@ function mc --description "Create cloud tenant with RELEASE"
     if not aws sts get-caller-identity --profile tc-stage-ecr &>/dev/null
         echo "🔐 Not logged into AWS"
         read -P "   Login now? [y/N] " login_answer
-        if test "$login_answer" = "Y" -o "$login_answer" = "y"
+        if test "$login_answer" = Y -o "$login_answer" = y
             make -C "$teleport_repo_e" deploy-cloud-login || return 1
             echo ""
         else

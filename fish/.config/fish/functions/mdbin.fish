@@ -10,7 +10,7 @@
 
 function mdbin --description "Build custom teleport binary and upload to S3"
     set -l bucket $WORK_S3_BUCKET
-    set -l s3key "teleport-custom"
+    set -l s3key teleport-custom
     set -l bin /tmp/teleport-custom
     set -l main_repo $WORK_TELEPORT_REPO
     set -l worktree_dir "$main_repo/.claude/worktrees"
@@ -44,7 +44,8 @@ function mdbin --description "Build custom teleport binary and upload to S3"
             if test "$pick" -ge 1 -a "$pick" -le (count $paths) 2>/dev/null
                 set repo $paths[$pick]
             else
-                echo "Invalid selection."; return 1
+                echo "Invalid selection."
+                return 1
             end
         end
     end
@@ -55,7 +56,10 @@ function mdbin --description "Build custom teleport binary and upload to S3"
     # Refresh AWS SSO session if expired
     if not aws sts get-caller-identity &>/dev/null
         echo "── Refreshing AWS credentials ──"
-        aws sso login; or begin; echo "AWS SSO login failed."; return 1; end
+        aws sso login; or begin
+            echo "AWS SSO login failed."
+            return 1
+        end
     end
 
     echo ""

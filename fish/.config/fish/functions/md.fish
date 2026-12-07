@@ -42,7 +42,8 @@ function md --description "Set version and deploy to cloud tenant"
             if test "$pick" -ge 1 -a "$pick" -le (count $paths) 2>/dev/null
                 set teleport_repo $paths[$pick]
             else
-                echo "Invalid selection."; return 1
+                echo "Invalid selection."
+                return 1
             end
         end
     end
@@ -81,7 +82,7 @@ function md --description "Set version and deploy to cloud tenant"
     if not aws sts get-caller-identity --profile tc-stage-ecr &>/dev/null
         echo "🔐 Not logged into AWS"
         read -P "   Login now? [y/N] " login_answer
-        if test "$login_answer" = "Y" -o "$login_answer" = "y"
+        if test "$login_answer" = Y -o "$login_answer" = y
             make -C "$teleport_repo_e" deploy-cloud-login || return 1
             echo ""
         else

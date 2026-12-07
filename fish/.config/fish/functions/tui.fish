@@ -14,7 +14,7 @@ function tui --description "Show current Teleport profile status"
     if test -f "$home/current-profile"
         set -l profile (command cat "$home/current-profile")
         echo "📡 Active Profile: $profile"
-        
+
         # Try to get cluster info
         if command -q tsh
             echo ""

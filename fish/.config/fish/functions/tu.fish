@@ -28,7 +28,7 @@ function tu --description "Switch or create TELEPORT_HOME profile with auth setu
         # If doesn't exist, offer to create
         if not test -d "$target"
             read -P "🚫 Profile '$profile_name' doesn't exist. Create it? [y/N] " answer
-            if test "$answer" = "Y" -o "$answer" = "y"
+            if test "$answer" = Y -o "$answer" = y
                 mkdir -p "$target"
                 echo "✅ Created profile: $profile_name"
                 # Ask for the actual proxy address
@@ -126,7 +126,7 @@ function tu --description "Switch or create TELEPORT_HOME profile with auth setu
 
     set -l saved_aws_profile "$AWS_PROFILE"
 
-    if test "$dcl_answer" = "Y" -o "$dcl_answer" = "y"
+    if test "$dcl_answer" = Y -o "$dcl_answer" = y
         set -gx AWS_PROFILE $WORK_AWS_PROFILE_ECR
         echo "   AWS_PROFILE → $WORK_AWS_PROFILE_ECR"
 

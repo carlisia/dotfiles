@@ -48,7 +48,8 @@ function tdb --description "Build Teleport binaries from source"
             if test "$pick" -ge 1 -a "$pick" -le (count $paths) 2>/dev/null
                 set teleport_repo $paths[$pick]
             else
-                echo "Invalid selection."; return 1
+                echo "Invalid selection."
+                return 1
             end
         end
     end
@@ -86,7 +87,7 @@ function tdb --description "Build Teleport binaries from source"
             return 127
         end
 
-        set -l options "all" "tsh" "tctl" "teleport" "tbot"
+        set -l options all tsh tctl teleport tbot
 
         set -l sel (printf '%s\n' $options | fzf \
             --height=40% \
@@ -102,7 +103,7 @@ function tdb --description "Build Teleport binaries from source"
             return 1
         end
 
-        if contains "all" $sel
+        if contains all $sel
             set targets build/tsh build/tctl build/teleport build/tbot
         else
             for s in $sel

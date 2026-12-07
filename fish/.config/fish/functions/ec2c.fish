@@ -14,25 +14,37 @@ function ec2c --description "Create staging EC2 instance via Terraform"
     # Refresh Teleport provider creds
     echo "── Refreshing Terraform provider creds ──"
     eval "$(dtctl terraform env)"
-    or begin; echo "Failed to load Teleport provider creds."; return 1; end
+    or begin
+        echo "Failed to load Teleport provider creds."
+        return 1
+    end
 
     # Refresh AWS SSO session if expired
     if not aws sts get-caller-identity &>/dev/null
         echo "── Refreshing AWS credentials ──"
         aws sso login
-        or begin; echo "AWS SSO login failed."; return 1; end
+        or begin
+            echo "AWS SSO login failed."
+            return 1
+        end
     end
 
     # Init and apply
     echo ""
     echo "── Initializing Terraform ──"
     terraform -chdir=$staging_dir init -input=false >/dev/null
-    or begin; echo "❌ Terraform init failed."; return 1; end
+    or begin
+        echo "❌ Terraform init failed."
+        return 1
+    end
 
     echo ""
     echo "── Applying staging configuration ──"
     terraform -chdir=$staging_dir apply
-    or begin; echo "❌ Terraform apply failed."; return 1; end
+    or begin
+        echo "❌ Terraform apply failed."
+        return 1
+    end
 
     # Show instance details
     echo ""

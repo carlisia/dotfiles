@@ -15,7 +15,7 @@ function gtm --description "Rebase a carlisia/ branch on master"
     end
 
     set -l branches (git branch --list "carlisia/*" | sed 's/^[* ]*//')
-    
+
     if test (count $branches) -eq 0
         echo "🚫 No carlisia/ branches found"
         return 1
@@ -27,7 +27,7 @@ function gtm --description "Rebase a carlisia/ branch on master"
         --prompt='🌿 Branch> ' \
         --preview='git log --oneline --color=always -10 {}' \
         --preview-window=right:50%:wrap)
-    
+
     if test -z "$branch"
         echo "❌ No branch selected"
         return 130

@@ -48,17 +48,17 @@ function tud --description "Delete a TELEPORT_HOME profile"
     end
 
     set -l name (basename "$target")
-    
+
     # Confirm deletion
     read -P "🗑️  Delete profile '$name'? [y/N] " answer
-    if test "$answer" = "Y" -o "$answer" = "y"
+    if test "$answer" = Y -o "$answer" = y
         if trash "$target"
             echo "✅ Deleted profile: $name"
         else
             echo "🚫 Failed to delete profile: $name"
             return 1
         end
-        
+
         # Clear TELEPORT_HOME if it was pointing to deleted profile
         if test "$TELEPORT_HOME" = "$target"
             set -e TELEPORT_HOME

@@ -10,14 +10,20 @@ function ttr --description 'Reset staging after a discovery test case'
     # Refresh Teleport provider creds
     echo "── Refreshing Terraform provider creds ──"
     eval "$(dtctl terraform env)"
-    or begin; echo "Failed to load Teleport provider creds."; return 1; end
+    or begin
+        echo "Failed to load Teleport provider creds."
+        return 1
+    end
 
     # Clear cached role creds so the check exercises the full SSO token path
     command find ~/.aws/cli/cache -maxdepth 1 -name '*.json' -delete 2>/dev/null
     if not aws sts get-caller-identity &>/dev/null
         echo "── Refreshing AWS credentials ──"
         aws sso login
-        or begin; echo "AWS SSO login failed."; return 1; end
+        or begin
+            echo "AWS SSO login failed."
+            return 1
+        end
     end
 
     # Step 1: Find and destroy active test case
@@ -61,9 +67,9 @@ function ttr --description 'Reset staging after a discovery test case'
 
     set -l extra_vars
     read -P "🔧 Use custom binary from S3? [y/N] " use_custom
-    if test "$use_custom" = "y" -o "$use_custom" = "Y"
+    if test "$use_custom" = y -o "$use_custom" = Y
         read -P "🔨 Rebuild + upload first? [y/N] " rebuild
-        if test "$rebuild" = "y" -o "$rebuild" = "Y"
+        if test "$rebuild" = y -o "$rebuild" = Y
             mdbin; or return 1
         end
         set extra_vars -var use_custom_binary=true

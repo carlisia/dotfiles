@@ -2,7 +2,7 @@
 # Use this when you want a completely fresh instance for re-enrollment testing.
 
 function ec2d --description "Clean Teleport agent + terminate EC2 instance"
-    set -l region "us-west-2"
+    set -l region us-west-2
     set -l instance_id ""
 
     # Parse arguments
@@ -28,7 +28,10 @@ function ec2d --description "Clean Teleport agent + terminate EC2 instance"
     if not aws sts get-caller-identity &>/dev/null
         echo "── Refreshing AWS credentials ──"
         aws sso login
-        or begin; echo "AWS SSO login failed."; return 1; end
+        or begin
+            echo "AWS SSO login failed."
+            return 1
+        end
     end
 
     # If no instance ID provided, list tagged instances via fzf
@@ -68,8 +71,8 @@ function ec2d --description "Clean Teleport agent + terminate EC2 instance"
             set -l ip $fields[3]
             set -l name $fields[4]
 
-            test -z "$ip" -o "$ip" = "None"; and set ip "no-ip"
-            test -z "$name" -o "$name" = "None"; and set name "unnamed"
+            test -z "$ip" -o "$ip" = None; and set ip no-ip
+            test -z "$name" -o "$name" = None; and set name unnamed
 
             # Look up SSM ping status
             set -l ping "No SSM"
@@ -113,7 +116,7 @@ function ec2d --description "Clean Teleport agent + terminate EC2 instance"
     echo "   • Terminate the EC2 instance"
     echo ""
     read -P "💣 Proceed? [y/N] " answer
-    if test "$answer" != "Y" -a "$answer" != "y"
+    if test "$answer" != Y -a "$answer" != y
         echo "   Aborted."
         return 0
     end

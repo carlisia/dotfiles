@@ -3,7 +3,7 @@
 # or when you just need to remove discovery configs without an instance.
 
 function tad --description "Remove Teleport agent from EC2 and/or delete discovery configs"
-    set -l region "us-west-2"
+    set -l region us-west-2
     set -l instance_id ""
     set -l auto_yes false
 
@@ -33,7 +33,10 @@ function tad --description "Remove Teleport agent from EC2 and/or delete discove
     if not aws sts get-caller-identity &>/dev/null
         echo "🔐 AWS SSO session expired, logging in..."
         aws sso login
-        or begin; echo "AWS SSO login failed."; return 1; end
+        or begin
+            echo "AWS SSO login failed."
+            return 1
+        end
     end
 
     # If no instance ID provided, list tagged instances via fzf
@@ -73,8 +76,8 @@ function tad --description "Remove Teleport agent from EC2 and/or delete discove
                 set -l name $fields[4]
 
                 # Default values for missing fields
-                test -z "$ip" -o "$ip" = "None"; and set ip "no-ip"
-                test -z "$name" -o "$name" = "None"; and set name "unnamed"
+                test -z "$ip" -o "$ip" = None; and set ip no-ip
+                test -z "$name" -o "$name" = None; and set name unnamed
 
                 # Look up SSM ping status
                 set -l ping "No SSM"
@@ -119,11 +122,11 @@ function tad --description "Remove Teleport agent from EC2 and/or delete discove
         echo "   • Remove /etc/teleport.d/"
         echo "   • Remove /var/lock/teleport_install.lock"
         echo ""
-        set -l answer "y"
+        set -l answer y
         if not $auto_yes
             read -P "🗑️  Proceed? [y/N] " answer
         end
-        if test "$answer" != "Y" -a "$answer" != "y"
+        if test "$answer" != Y -a "$answer" != y
             echo "   Skipped agent cleanup."
         else
             # Send SSM command
@@ -164,11 +167,11 @@ function tad --description "Remove Teleport agent from EC2 and/or delete discove
                     set_color normal
                 else
                     set -l cmd_status (echo $result | jq -r '.Status')
-                    if test "$cmd_status" = "Success"
+                    if test "$cmd_status" = Success
                         set_color green
                         echo "✅ Cleanup command succeeded"
                         set_color normal
-                    else if test "$cmd_status" = "InProgress"
+                    else if test "$cmd_status" = InProgress
                         echo "   Still in progress, waiting..."
                         sleep 3
                     else
@@ -304,11 +307,11 @@ function tad --description "Remove Teleport agent from EC2 and/or delete discove
         echo "   No nodes found, skipping."
     else if test (count $node_lines) -eq 1
         set -l node_name (string split \t $node_lines[1])[1]
-        set -l node_answer "y"
+        set -l node_answer y
         if not $auto_yes
             read -P "🗑️  Remove node '$node_name'? [y/N] " node_answer
         end
-        if test "$node_answer" = "Y" -o "$node_answer" = "y"
+        if test "$node_answer" = Y -o "$node_answer" = y
             dtctl rm "node/$node_name"
             and echo "   ✅ Removed node: $node_name"
             or echo "   ❌ Failed to remove node: $node_name"
@@ -339,11 +342,11 @@ function tad --description "Remove Teleport agent from EC2 and/or delete discove
         echo "   No discovery configs found, skipping."
     else if test (count $dc_lines) -eq 1
         set -l dc_name $dc_lines[1]
-        set -l dc_answer "y"
+        set -l dc_answer y
         if not $auto_yes
             read -P "🗑️  Remove discovery config '$dc_name'? [y/N] " dc_answer
         end
-        if test "$dc_answer" = "Y" -o "$dc_answer" = "y"
+        if test "$dc_answer" = Y -o "$dc_answer" = y
             dtctl rm "discovery_config/$dc_name"
             and echo "   ✅ Removed discovery config: $dc_name"
             or echo "   ❌ Failed to remove discovery config: $dc_name"

@@ -53,9 +53,7 @@ M.conform = {
         local db = vim.b[ctx.buf].db
         local url = type(db) == "table" and db.db_url or db
         local scheme = type(url) == "string" and url:match "^(%a+):" or nil
-        local lang = dialects[scheme]
-          or (vim.bo[ctx.buf].filetype == "mysql" and "mysql")
-          or "sqlite"
+        local lang = dialects[scheme] or (vim.bo[ctx.buf].filetype == "mysql" and "mysql") or "sqlite"
         return { "--language", lang }
       end,
     },

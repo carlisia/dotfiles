@@ -62,10 +62,7 @@ function M.toggle()
   local current = require("nvconfig").base46.theme
   local other = counterpart(current)
   if not other then
-    vim.notify(
-      current .. " has no light/dark counterpart; <leader>V resets to " .. M.default,
-      vim.log.levels.WARN
-    )
+    vim.notify(current .. " has no light/dark counterpart; <leader>V resets to " .. M.default, vim.log.levels.WARN)
     return
   end
 

@@ -29,7 +29,9 @@ local _, snacks = pcall(require, "snacks")
 -- spawns `go test` in nvim's cwd, which may be a repo root with the module in a subdir.
 -- cmd is an Ex command string or a function.
 local function in_go_module(cmd)
-  local run = type(cmd) == "function" and cmd or function() vim.cmd(cmd) end
+  local run = type(cmd) == "function" and cmd or function()
+    vim.cmd(cmd)
+  end
   local root = vim.fs.root(0, "go.mod")
   if not root then
     return run()
@@ -252,9 +254,7 @@ M.go = {
       -- names only packages it compiles, so a cached build is silent; `go list` names
       -- every package `./...` covered.
       function()
-        in_go_module(
-          "lua require('go.term').run({ cmd = 'go build -v ./... && go list ./... && echo build ok', autoclose = false })"
-        )
+        in_go_module "lua require('go.term').run({ cmd = 'go build -v ./... && go list ./... && echo build ok', autoclose = false })"
       end,
       "Build all packages in module (verbose)",
     },
@@ -286,17 +286,37 @@ M.go = {
     },
 
     ta = { "<cmd>GoAddTest<cr>", "Add unit test for function" },
-    tc = { function() in_go_module "GoCoverage" end, "Run test coverage" },
+    tc = {
+      function()
+        in_go_module "GoCoverage"
+      end,
+      "Run test coverage",
+    },
     ti = { "<cmd>GoAlt<cr>", "Toggle 'test/implementation'" },
-    tF = { go_test("file"), "Test current file" },
-    tp = { go_test("package"), "Test current package" },
-    tP = { go_test("project"), "Test entire project" },
+    tF = { go_test "file", "Test current file" },
+    tp = { go_test "package", "Test current package" },
+    tP = { go_test "project", "Test entire project" },
     tr = { go_test("project", "-race"), "Test entire project (race)" },
-    tf = { function() in_go_module "GoTestFunc" end, "Test current function" },
+    tf = {
+      function()
+        in_go_module "GoTestFunc"
+      end,
+      "Test current function",
+    },
     tvF = { go_test("file", "-v"), "Test current file (verbose)" },
-    tvf = { function() in_go_module "GoTestFunc -v" end, "Test current function (verbose)" },
+    tvf = {
+      function()
+        in_go_module "GoTestFunc -v"
+      end,
+      "Test current function (verbose)",
+    },
     tm = { "<cmd>GoMockGen<cr>", "Generate mocks" },
-    ts = { function() in_go_module "GoTestSum" end, "Run tests with summary" },
+    ts = {
+      function()
+        in_go_module "GoTestSum"
+      end,
+      "Run tests with summary",
+    },
     tt = {
       function()
         local choices = {

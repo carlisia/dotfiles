@@ -38,7 +38,7 @@ M.on_attach = function(_, bufnr)
   local map = vim.keymap.set
 
   -- General Vim LSP keys
-  local unpack = table.unpack or unpack
+  local unpack = table.unpack or unpack -- luacheck: ignore 143
   for _, value in ipairs(keys.vim) do
     local lhs, func_str, desc = unpack(value)
     local rhs = load("return " .. func_str)()
@@ -86,8 +86,6 @@ M.on_attach = function(_, bufnr)
   end
 
   if is_md() then
-    local md_keys = require "utils.lsp_bindings_markdown"
-
     -- Obsidiann workflow:
     local ob_k = md_keys.obsidian_workflows
     for key, value in pairs(ob_k) do

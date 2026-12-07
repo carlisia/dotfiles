@@ -1,5 +1,5 @@
 local Snacks = Snacks -- your global alias
-local Path = require("plenary.path")
+local Path = require "plenary.path"
 local uv = vim.loop
 local vault_main = vim.env.VAULT_MAIN or ""
 
@@ -20,11 +20,11 @@ return function()
     local relpath = Path:new(path):make_relative(dir)
 
     -- Skip files in § Inbox/00 Sleeping
-    if relpath:match("^00 Sleeping/") then
+    if relpath:match "^00 Sleeping/" then
       goto continue
     end
 
-    local filename = Path:new(path):shorten():match("([^/]+)$")
+    local filename = Path:new(path):shorten():match "([^/]+)$"
 
     -- Skip files that start with "@"
     if filename:sub(1, 1) == "@" then
@@ -53,18 +53,18 @@ return function()
   end)
 
   -- Use Snacks picker with formatted label
-  return Snacks.picker({
+  return Snacks.picker {
     title = "📥 Inbox Notes Review",
     items = items,
     format = function(item)
       return {
-        { ('%-' .. longest_name .. 's'):format(item.name), 'SnacksPickerLabel' },
-        { " | " .. os.date("%Y-%m-%d", item.created), 'SnacksPickerComment' },
+        { ("%-" .. longest_name .. "s"):format(item.name), "SnacksPickerLabel" },
+        { " | " .. os.date("%Y-%m-%d", item.created), "SnacksPickerComment" },
       }
     end,
     confirm = function(picker, item)
       picker:close()
       vim.cmd("edit " .. item.path)
     end,
-  })
+  }
 end

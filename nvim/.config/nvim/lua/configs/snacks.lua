@@ -24,6 +24,13 @@ gh_projects = vim.fs.normalize(gh_projects):gsub("/$", "")
 
 local excluded = require("configs.obsidian").exclude
 
+-- Homebrew's mmdc, which snacks.image runs to render mermaid blocks, ships without a
+-- browser and fails to find one on its own; point its puppeteer at the installed Chrome.
+local chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+if not vim.env.PUPPETEER_EXECUTABLE_PATH and vim.uv.fs_stat(chrome) then
+  vim.env.PUPPETEER_EXECUTABLE_PATH = chrome
+end
+
 local root_patterns = {
   ".git",
   "go.mod",
@@ -162,6 +169,9 @@ M.opts = {
     enabled = true,
     force = true, -- try displaying the image, even if the terminal does not support it
     img_dirs = { "img", "images", "assets", "static", "public", "media", "attachments" },
+    -- Report a failed conversion, such as mmdc rendering a mermaid block, instead of
+    -- leaving the block unrendered without a word.
+    convert = { notify = true },
   },
   input = { enabled = true },
   notifier = {
@@ -773,7 +783,7 @@ M.keys = {
 -- self.update at creation, so this must run before the first image opens.
 -- Drop once https://github.com/folke/snacks.nvim/pull/2635 lands.
 local function fix_image_reshow()
-  local P = require("snacks.image.placement")
+  local P = require "snacks.image.placement"
   local update = P.update
   function P:update()
     if self.hidden and self:ready() and #self:wins() > 0 then
@@ -783,9 +793,105 @@ local function fix_image_reshow()
   end
 end
 
+-- Snacks hangs a block's image, such as a rendered mermaid diagram, on the line after
+-- the block, skipping lines that placement.lua M:is_concealed reports hidden. It asks
+-- treesitter alone, but render-markdown hides a code block's closing fence with a
+-- conceal_lines extmark, so the image lands on that hidden line and is never seen. This
+-- happens when no line of the block wraps, which is why a wide window shows nothing.
+-- Count a line hidden by any extmark's conceal_lines too.
+local function fix_image_conceal_lines()
+  local P = require "snacks.image.placement"
+  local is_concealed = P.is_concealed
+  function P:is_concealed(row, col)
+    if is_concealed(self, row, col) then
+      return true
+    end
+    local marks = vim.api.nvim_buf_get_extmarks(self.buf, -1, { row, 0 }, { row, -1 }, { details = true })
+    for _, m in ipairs(marks) do
+      local details = m[4] --[[@as table]]
+      if details.conceal_lines ~= nil then
+        return true
+      end
+    end
+    return false
+  end
+end
+
+-- Order names the way `eza` and `ls -a` list them: one case-insensitive natural sort
+-- (file2 before file10), directories and files mixed, so dot-entries lead because "."
+-- sorts before letters. Names equal but for case fall back to byte order.
+local function name_less(a, b)
+  local al, bl = a:lower(), b:lower()
+  local i, j = 1, 1
+  while i <= #al and j <= #bl do
+    local an, bn = al:match("^%d+", i), bl:match("^%d+", j)
+    if an and bn then
+      local av, bv = tonumber(an), tonumber(bn)
+      if av ~= bv then
+        return av < bv
+      end
+      i, j = i + #an, j + #bn
+    else
+      local ac, bc = al:sub(i, i), bl:sub(j, j)
+      if ac ~= bc then
+        return ac < bc
+      end
+      i, j = i + 1, j + 1
+    end
+  end
+  if #al - i ~= #bl - j then
+    return #al - i < #bl - j
+  end
+  return a < b
+end
+
+-- The explorer tree sorts each directory's children in Tree:walk (explorer/tree.lua),
+-- directories first with a case-sensitive compare, and offers no option to change it.
+-- This copy of walk differs only in its comparator, which uses name_less.
+local function fix_explorer_order()
+  local Tree = getmetatable(require "snacks.explorer.tree")
+  function Tree:walk(node, fn, opts)
+    local abort = fn(node)
+    if abort ~= nil then
+      return abort
+    end
+    local children = vim.tbl_values(node.children)
+    table.sort(children, function(a, b)
+      return name_less(a.name, b.name)
+    end)
+    for c, child in ipairs(children) do
+      child.last = c == #children
+      if child.dir and (child.open or (opts and opts.all)) then
+        abort = self:walk(child, fn, opts)
+      else
+        abort = fn(child)
+      end
+      if abort then
+        return true
+      end
+    end
+    return false
+  end
+end
+
+-- While searching, the explorer orders matches by a hierarchical key that prefixes
+-- each directory name with "!" and each file name with "#", putting directories first.
+-- Compare the keys with both markers treated alike, by name_less.
+local function explorer_search_sort(a, b)
+  local ak = (a.sort or ""):gsub("[!#]", "\1")
+  local bk = (b.sort or ""):gsub("[!#]", "\1")
+  if ak ~= bk then
+    return name_less(ak, bk)
+  end
+  return (a.idx or 0) < (b.idx or 0)
+end
+
 function M.config(_, opts)
+  opts.picker.sources.explorer.sort = explorer_search_sort
   require("snacks").setup(opts)
   fix_image_reshow()
+  fix_image_conceal_lines()
+  fix_explorer_order()
 end
 
 return M

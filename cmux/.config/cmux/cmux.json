@@ -35,8 +35,19 @@
       "resize-pane-left": null,
       "resize-pane-down": null,
       "resize-pane-up": null,
-      "resize-pane-right": null
-    }
+      "resize-pane-right": null,
+      "nextSurface": "cmd+opt+right",
+      "prevSurface": "cmd+opt+left",
+      "focusPaneByNumber": "ctrl+1",
+      "focusHistoryLast": "cmd+ctrl+;",
+      "selectSurfaceByNumber": "opt+1",
+      "toggleSplitZoom": "cmd+return",
+      "focusLeft": "cmd+ctrl+left",
+      "focusRight": "cmd+ctrl+right",
+      "focusUp": "cmd+ctrl+up",
+      "focusDown": "cmd+ctrl+down"
+    },
+    "showModifierHoldHints": false
   },
 
   // This file uses JSON with comments (JSONC).

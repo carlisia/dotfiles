@@ -7,7 +7,7 @@ font-family-bold = "Fira Code"
 font-family-italic = "Maple Mono"
 font-family-bold-italic = "Maple Mono"
 font-family = "Symbols Nerd Font Mono"
-font-size = 14
+font-size = 15
 adjust-underline-position = 4
 
 # Mouse
@@ -80,12 +80,22 @@ keybind = super+shift+h=previous_tab
 keybind = super+shift+l=next_tab
 keybind = super+shift+comma=move_tab:-1
 keybind = super+shift+period=move_tab:1
+# Same keys as cmux: cmd+ctrl+left/right flips tabs, opt+1..9 jumps to a tab.
+keybind = super+ctrl+arrow_left=previous_tab
+keybind = super+ctrl+arrow_right=next_tab
+keybind = alt+digit_1=goto_tab:1
+keybind = alt+digit_2=goto_tab:2
+keybind = alt+digit_3=goto_tab:3
+keybind = alt+digit_4=goto_tab:4
+keybind = alt+digit_5=goto_tab:5
+keybind = alt+digit_6=goto_tab:6
+keybind = alt+digit_7=goto_tab:7
+keybind = alt+digit_8=goto_tab:8
+keybind = alt+digit_9=goto_tab:9
 
 gtk-wide-tabs = false
 
 # Splits
-keybind = super+shift+enter=new_split:auto
-
 #keybind = cmd+d=new_split:right
 
 keybind = ctrl+shift+l=new_split:right
@@ -97,6 +107,11 @@ keybind = alt+shift+l=goto_split:right
 keybind = alt+shift+h=goto_split:left
 keybind = alt+shift+k=goto_split:top
 keybind = alt+shift+j=goto_split:bottom
+# Same keys as cmux: cmd+opt+arrows moves between splits.
+keybind = super+alt+arrow_left=goto_split:left
+keybind = super+alt+arrow_right=goto_split:right
+keybind = super+alt+arrow_up=goto_split:top
+keybind = super+alt+arrow_down=goto_split:bottom
 
 # The defaults map these to esc:b / esc:f, which Neovim reads as <M-b>/<M-f> (terminal
 # toggles there). Unbound, the terminal receives a real Option+arrow, and Neovim maps
@@ -104,7 +119,8 @@ keybind = alt+shift+j=goto_split:bottom
 keybind = alt+arrow_left=unbind
 keybind = alt+arrow_right=unbind
 
-keybind = cmd+shift+m=toggle_split_zoom
+keybind = super+enter=toggle_split_zoom
+keybind = super+shift+j=toggle_mouse_reporting
 
 # Other
 shell-integration-features = cursor,sudo,title

@@ -31,6 +31,20 @@ if not vim.env.PUPPETEER_EXECUTABLE_PATH and vim.uv.fs_stat(chrome) then
   vim.env.PUPPETEER_EXECUTABLE_PATH = chrome
 end
 
+-- snacks.image keeps a deleted buffer's inline renderer autocmds. :bdelete keeps the
+-- buffer number, so on reopen that renderer's BufWinEnter draws every image again beside
+-- the new renderer's, and each image shows twice. Drop the autocmds with the buffer.
+vim.api.nvim_create_autocmd("BufDelete", {
+  group = vim.api.nvim_create_augroup("snacks_image_inline_cleanup", { clear = true }),
+  callback = function(ev)
+    pcall(vim.api.nvim_del_augroup_by_name, "snacks.image.inline." .. ev.buf)
+  end,
+})
+
+-- Columns the explorer sidebar opens at. A resize while it is open lasts until it
+-- closes; every open starts again at this width.
+local EXPLORER_WIDTH = 25
+
 local root_patterns = {
   ".git",
   "go.mod",
@@ -56,6 +70,34 @@ local function filter_fn(item)
   end
 
   return not is_excluded(item.file)
+end
+
+-- Order names the way `eza` and `ls -a` list them: one case-insensitive natural sort
+-- (file2 before file10), directories and files mixed, so dot-entries lead because "."
+-- sorts before letters. Names equal but for case fall back to byte order.
+local function name_less(a, b)
+  local al, bl = a:lower(), b:lower()
+  local i, j = 1, 1
+  while i <= #al and j <= #bl do
+    local an, bn = al:match("^%d+", i), bl:match("^%d+", j)
+    if an and bn then
+      local av, bv = tonumber(an), tonumber(bn)
+      if av ~= bv then
+        return av < bv
+      end
+      i, j = i + #an, j + #bn
+    else
+      local ac, bc = al:sub(i, i), bl:sub(j, j)
+      if ac ~= bc then
+        return ac < bc
+      end
+      i, j = i + 1, j + 1
+    end
+  end
+  if #al - i ~= #bl - j then
+    return #al - i < #bl - j
+  end
+  return a < b
 end
 
 M.opts = {
@@ -223,6 +265,7 @@ M.opts = {
         layout = {
           preset = "sidebar",
           cycle = false,
+          layout = { width = EXPLORER_WIDTH, min_width = EXPLORER_WIDTH },
         },
         exclude = excluded,
         ---
@@ -450,7 +493,12 @@ M.keys = {
   {
     "<leader>fa",
     function()
-      Snacks.picker.files()
+      Snacks.picker.files {
+        matcher = { sort_empty = true, frecency = false, cwd_bonus = false },
+        sort = function(a, b)
+          return name_less(a.file, b.file)
+        end,
+      }
     end,
     desc = "Find alphabetical",
   },
@@ -820,34 +868,6 @@ local function fix_image_conceal_lines()
     end
     return false
   end
-end
-
--- Order names the way `eza` and `ls -a` list them: one case-insensitive natural sort
--- (file2 before file10), directories and files mixed, so dot-entries lead because "."
--- sorts before letters. Names equal but for case fall back to byte order.
-local function name_less(a, b)
-  local al, bl = a:lower(), b:lower()
-  local i, j = 1, 1
-  while i <= #al and j <= #bl do
-    local an, bn = al:match("^%d+", i), bl:match("^%d+", j)
-    if an and bn then
-      local av, bv = tonumber(an), tonumber(bn)
-      if av ~= bv then
-        return av < bv
-      end
-      i, j = i + #an, j + #bn
-    else
-      local ac, bc = al:sub(i, i), bl:sub(j, j)
-      if ac ~= bc then
-        return ac < bc
-      end
-      i, j = i + 1, j + 1
-    end
-  end
-  if #al - i ~= #bl - j then
-    return #al - i < #bl - j
-  end
-  return a < b
 end
 
 -- The explorer tree sorts each directory's children in Tree:walk (explorer/tree.lua),

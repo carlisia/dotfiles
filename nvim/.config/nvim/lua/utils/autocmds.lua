@@ -1,5 +1,6 @@
 local helper = require "utils.functions"
 require "utils.mermaid_fold"
+require "utils.mini_files_watch"
 
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "markdown", "text", "gitcommit" },
@@ -165,6 +166,41 @@ vim.api.nvim_create_autocmd("User", {
   end,
 })
 
+-- A file deleted in mini.files closes its buffer the way <leader>x does: each window
+-- showing it moves to the next buffer instead of closing. Deleting a directory closes
+-- the buffers of every file under it. The file is gone, so unsaved edits are dropped
+-- rather than let close_buffer's confirm prompt ask to save it.
+vim.api.nvim_create_autocmd("User", {
+  pattern = "MiniFilesActionDelete",
+  callback = function(args)
+    -- Buffer names hold resolved paths (/tmp is /private/tmp), so resolve the deleted
+    -- path the same way, through its parent: the path itself no longer exists.
+    local from = vim.fs.normalize(args.data.from)
+    local parent = vim.uv.fs_realpath(vim.fs.dirname(from))
+    if parent then
+      from = vim.fs.joinpath(parent, vim.fs.basename(from))
+    end
+    vim.schedule(function()
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        local name = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
+        if name ~= "" and (name == from or vim.startswith(name, from .. "/")) then
+          vim.bo[buf].modified = false
+          for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+            if vim.api.nvim_buf_is_valid(buf) then
+              vim.api.nvim_win_call(win, function()
+                require("nvchad.tabufline").close_buffer(buf)
+              end)
+            end
+          end
+          if vim.api.nvim_buf_is_valid(buf) then
+            vim.api.nvim_buf_delete(buf, { force = true })
+          end
+        end
+      end
+    end)
+  end,
+})
+
 -- Needed to add comments to sql files
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "sql", "mysql", "plsql" },
@@ -209,6 +245,14 @@ local jump2d_spot = {
   light = { fg = "#6b7280", bg = "#e4e6ea" },
 }
 
+-- Cursor-line number per theme type: bold on a background stronger than CursorLine's. A
+-- git-changed line keeps its diff color as the text and takes this background (see the
+-- cursor-line number mark next to mini.diff's setup in plugins/init.lua).
+local cursor_line_nr = {
+  dark = { fg = "#ffffff", bg = "#3b4d66", bold = true },
+  light = { fg = "#000000", bg = "#c5d0e0", bold = true },
+}
+
 -- The current base46 theme's type, "dark" or "light"; "dark" when base46 cannot say.
 local function theme_type()
   local ok, ttype = pcall(function()
@@ -233,6 +277,7 @@ end
 local function apply_hl_overrides()
   local bgs = theme_bgs()
   vim.api.nvim_set_hl(0, "CursorLine", { bg = bgs.CursorLine })
+  vim.api.nvim_set_hl(0, "CursorLineNr", cursor_line_nr[theme_type()])
   vim.api.nvim_set_hl(0, "Folded", { bg = bgs.Folded })
   vim.api.nvim_set_hl(0, "Visual", { bg = bgs.Visual })
 

@@ -170,7 +170,17 @@ abbr kkpkr "pbpaste | kubectl delete -f-"
 
 # Eza – enhanced ls alternatives
 if type -q eza
-    abbr ll "eza -l -a --icons"
+    # A function rather than an abbr, so `ll` is eza however the line reaches fish:
+    # an abbr expands only in the line editor, and fish's own `ll` (ls -lh) runs
+    # otherwise.
+    function ll --wraps=eza --description 'eza long list'
+        eza -l -a --icons=auto $argv
+    end
+    # ll plus directory sizes: --total-size walks every directory's whole tree to sum
+    # its contents, so it slows down as the trees under it grow.
+    function lls --wraps=eza --description 'eza long list with directory sizes'
+        eza -l -a --icons=auto --total-size $argv
+    end
     abbr llt "eza -l -a --icons --tree"
 end
 

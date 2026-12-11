@@ -17,6 +17,9 @@ M.base46 = {
 M.ui = {
   cmp = ui.cmp_ui,
   statusline = ui.statusline,
+  -- Draw the buffer bar from the first buffer on, so a lone buffer still shows its
+  -- unsaved-change dot. NvChad's default lazyload waits for a second buffer or tab.
+  tabufline = { lazyload = false },
 }
 
 return M

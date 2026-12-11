@@ -290,11 +290,56 @@ return {
       vim.keymap.set(nt, "<M-Down>", "<Cmd>wincmd j<CR>", { desc = "Focus on below window" })
       vim.keymap.set(nt, "<M-Up>", "<Cmd>wincmd k<CR>", { desc = "Focus on above window" })
       vim.keymap.set(nt, "<M-Right>", "<Cmd>wincmd l<CR>", { desc = "Focus on right window" })
+      -- <C-j>/<C-k> scroll half a page, replacing mini.basics' window focus on them;
+      -- Option+arrows above cover window focus.
+      vim.keymap.set({ "n", "x" }, "<C-j>", "<C-d>", { desc = "Scroll half page down" })
+      vim.keymap.set({ "n", "x" }, "<C-k>", "<C-u>", { desc = "Scroll half page up" })
       require("mini.bracketed").setup()
       require("mini.clue").setup(require("configs.mini").clue)
       require("mini.comment").setup(require("configs.mini").comment)
       require("mini.cursorword").setup()
       require("mini.diff").setup()
+      -- mini.diff colors a changed line's number through a sign, and Neovim draws only the
+      -- highest-priority sign's number group, so that color hides CursorLineNr. A mark above
+      -- mini.diff's priority (199) on the cursor line draws a combined group instead: the
+      -- line's diff color as text, on CursorLineNr's background. An unchanged line gets
+      -- plain CursorLineNr.
+      local culnr_ns = vim.api.nvim_create_namespace "cursorline_nr_over_diff"
+      vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufWinEnter", "WinEnter" }, {
+        group = vim.api.nvim_create_augroup("CursorLineNrOverDiff", { clear = true }),
+        callback = function(ev)
+          vim.api.nvim_buf_clear_namespace(ev.buf, culnr_ns, 0, -1)
+          if not vim.wo.cursorline then
+            return
+          end
+          local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+          local top, diff_group = -1, nil
+          local marks = vim.api.nvim_buf_get_extmarks(
+            ev.buf,
+            -1,
+            { row, 0 },
+            { row, -1 },
+            { details = true, type = "sign" }
+          )
+          for _, mark in ipairs(marks) do
+            local d = mark[4] or {}
+            if d.number_hl_group and (d.priority or 0) > top then
+              top, diff_group = d.priority or 0, d.number_hl_group
+            end
+          end
+          local hl = "CursorLineNr"
+          if diff_group then
+            local base = vim.api.nvim_get_hl(0, { name = "CursorLineNr", link = false })
+            local diff = vim.api.nvim_get_hl(0, { name = diff_group, link = false })
+            hl = "CursorLineNrOn" .. diff_group
+            vim.api.nvim_set_hl(0, hl, { fg = diff.fg, bg = base.bg, bold = base.bold })
+          end
+          vim.api.nvim_buf_set_extmark(ev.buf, culnr_ns, row, 0, {
+            number_hl_group = hl,
+            priority = 1000,
+          })
+        end,
+      })
       require("mini.hipatterns").setup(require("configs.mini").hipatterns)
       require("mini.icons").setup()
       require("mini.indentscope").setup()

@@ -123,23 +123,6 @@ M.opts = {
   callbacks = {
     enter_note = function(note)
       helper.set_backlink_count(nil, note)
-
-      vim.defer_fn(function()
-        local outline_open = false
-
-        for _, win in ipairs(vim.api.nvim_list_wins()) do
-          local buf = vim.api.nvim_win_get_buf(win)
-          local ft = vim.bo[buf].filetype
-          if ft == "Outline" then
-            outline_open = true
-            break
-          end
-        end
-
-        if not outline_open then
-          vim.cmd "Outline!"
-        end
-      end, 100)
     end,
   },
 }

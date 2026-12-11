@@ -19,6 +19,10 @@ map({ "n", "v" }, "\\a", toggles.autocomplete, { desc = "Toggle 'autocomplete'" 
 map({ "n", "v" }, "\\u", "<Cmd>DBUIToggle<CR>", { desc = "Toggle 'DB ui'" })
 map({ "n", "v" }, "\\q", toggles.loclist, { desc = "Toggle 'loclist'" })
 map({ "n", "v" }, "\\Q", toggles.quickfix, { desc = "Toggle 'quickfix'" })
+-- \S takes over spell from mini.basics' \s; \s opens the Ctrl-w window menu instead.
+-- remap = true so the keys reach mini.clue's <C-w> trigger.
+map("n", "\\S", "<Cmd>setlocal spell! spell?<CR>", { desc = "Toggle 'spell'" })
+map("n", "\\s", "<C-w>", { remap = true, desc = "Window commands (Ctrl-w)" })
 
 unmap({ "n", "v", "o" }, "gc")
 unmap("n", "gcc")
@@ -81,19 +85,26 @@ map("n", "<leader>fy", ":%y+<CR>", { desc = "Yank all" })
 map("n", "<leader>fp", 'gg"_dG"+P', { desc = "Replace all" })
 -- copy_path copies the current buffer's file path, shaped by the fnamemodify()
 -- modifier mods, to the system clipboard.
-local function copy_path(mods)
+local function copy_path(mods, root_fallback)
   return function()
     local name = vim.api.nvim_buf_get_name(0)
-    if name == "" then
+    local path
+    if root_fallback and (name == "" or vim.bo.buftype ~= "") then
+      -- No file in this window (empty, dashboard, explorer, terminal): copy the
+      -- project root instead, the nearest .git ancestor of cwd, else cwd itself.
+      local cwd = vim.fn.getcwd()
+      path = vim.fs.root(cwd, ".git") or cwd
+    elseif name == "" then
       vim.notify("No file path to copy", vim.log.levels.INFO)
       return
+    else
+      path = vim.fn.fnamemodify(name, mods)
     end
-    local path = vim.fn.fnamemodify(name, mods)
     vim.fn.setreg("+", path)
     vim.notify("Copied: " .. path, vim.log.levels.INFO)
   end
 end
-map("n", "<leader>ff", copy_path ":p", { desc = "Copy full file path" })
+map("n", "<leader>ff", copy_path(":p", true), { desc = "Copy full file path" })
 map("n", "<leader>fF", copy_path ":~:.", { desc = "Copy relative file path" })
 map("n", "<C-s>", "<cmd>w<CR>", { desc = "Save file" })
 
@@ -123,7 +134,8 @@ map("n", "<leader>f%", function()
 end, { desc = "Substitute in file" })
 
 vim.keymap.set("n", "<leader>fd", function()
-  local file = vim.api.nvim_buf_get_name(0)
+  local buf = vim.api.nvim_get_current_buf()
+  local file = vim.api.nvim_buf_get_name(buf)
   if file == "" then
     vim.notify("No file to trash", vim.log.levels.INFO)
     return
@@ -141,8 +153,22 @@ vim.keymap.set("n", "<leader>fd", function()
     vim.fn.jobstart({ "trash", file }, {
       on_exit = function()
         vim.notify("Moved to trash: " .. project_relative_path, vim.log.levels.INFO)
-        vim.cmd "OutlineClose"
-        vim.cmd "bd!"
+        -- outline.nvim loads on :Outline, so before that OutlineClose is not a command.
+        if vim.fn.exists ":OutlineClose" == 2 then
+          vim.cmd "OutlineClose"
+        end
+        if not vim.api.nvim_buf_is_valid(buf) then
+          return
+        end
+        -- The file is gone, so unsaved edits have nowhere to go: drop them rather than
+        -- let close_buffer's confirm prompt ask to save a trashed file.
+        vim.bo[buf].modified = false
+        if vim.api.nvim_get_current_buf() == buf then
+          -- Like <leader>x: the window moves to the next buffer instead of closing.
+          require("nvchad.tabufline").close_buffer(buf)
+        else
+          vim.api.nvim_buf_delete(buf, { force = true })
+        end
       end,
     })
   end)

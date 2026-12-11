@@ -68,16 +68,18 @@ function M.foldexpr()
   return vim.fn.MarkdownFold()
 end
 
--- Close every block's fold in the current window.
-function M.close(buf)
-  if vim.wo.foldmethod ~= "expr" then
-    return
-  end
-  for _, b in ipairs(blocks(buf)) do
-    if vim.fn.foldclosed(b.start + 1) == -1 then
-      vim.cmd((b.start + 1) .. "foldclose")
+-- Close every block's fold in win, which shows buf.
+function M.close(win, buf)
+  vim.api.nvim_win_call(win, function()
+    if vim.wo.foldmethod ~= "expr" then
+      return
     end
-  end
+    for _, b in ipairs(blocks(buf)) do
+      if vim.fn.foldclosed(b.start + 1) == -1 then
+        vim.cmd((b.start + 1) .. "foldclose")
+      end
+    end
+  end)
 end
 
 _G.MermaidFoldExpr = M.foldexpr
@@ -96,16 +98,26 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+-- Fold in each window a markdown buffer has just entered, which need not be the current
+-- one: mini.files opens a file in its target window and keeps focus in the explorer.
+-- w:mermaid_folded names the buffer a window last showed, so a window that already
+-- showed it keeps the folds its user set.
 vim.api.nvim_create_autocmd("BufWinEnter", {
   group = group,
   callback = function(ev)
-    if vim.bo[ev.buf].filetype == "markdown" then
-      vim.schedule(function()
-        if vim.api.nvim_get_current_buf() == ev.buf then
-          M.close(ev.buf)
+    vim.schedule(function()
+      if not vim.api.nvim_buf_is_valid(ev.buf) then
+        return
+      end
+      for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
+        if vim.w[win].mermaid_folded ~= ev.buf then
+          vim.w[win].mermaid_folded = ev.buf
+          if vim.bo[ev.buf].filetype == "markdown" then
+            M.close(win, ev.buf)
+          end
         end
-      end)
-    end
+      end
+    end)
   end,
 })
 

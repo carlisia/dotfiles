@@ -72,6 +72,10 @@ prepend_keymap = [
     "unyank",
   ], desc = "Unselect all files and also unyank cut files" },
   { on = "d", run = "yank --cut", desc = "Cut the selected files" },
+  { on = "<Esc>", run = [
+    "escape",
+    "unyank",
+  ], desc = "Exit visual mode, clear selection, or cancel search; also unyank" },
 
   { on = "z", run = "plugin fzf", desc = "Jump to a directory, or reveal a file using fzf" },
 

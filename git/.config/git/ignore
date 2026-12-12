@@ -2,6 +2,7 @@
 .tags
 .tags1
 .vscode
+__pycache__/
 
 output.yaml
 mainc.yaml

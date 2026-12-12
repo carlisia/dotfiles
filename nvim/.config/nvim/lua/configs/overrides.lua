@@ -38,6 +38,12 @@ M.conform = {
         "--custom-order",
         "$FILENAME",
       },
+      -- leetcode.nvim solution files have no package clause, which gci rejects
+      -- (gofmt and goimports accept it), failing the whole format on save.
+      condition = function(_, ctx)
+        local leet_home = vim.fn.stdpath "data" .. "/leetcode/"
+        return not vim.startswith(ctx.filename, leet_home)
+      end,
     },
     -- Dialect per buffer: the dadbod connection URL (b:db) when there is one,
     -- then the mysql filetype, else sqlite (what the dadbod connections mostly are).

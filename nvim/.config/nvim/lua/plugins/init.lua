@@ -402,7 +402,20 @@ return {
       require("leetcode").setup {
         lang = "golang",
         picker = { provider = "telescope" },
+        injector = {
+          -- LeetCode's Go snippets have no package clause, which gopls (and gci)
+          -- reject; injected lines sit outside the submitted code. The function
+          -- form is required: the plugin's list form merges with default imports,
+          -- and Go has none, which errors.
+          golang = {
+            imports = function()
+              return { "package main" }
+            end,
+          },
+        },
       }
+      require("configs.leetcode_signin").setup { browser = "edge" }
+      require("configs.leetcode_resume").setup()
     end,
   },
   --- Tools

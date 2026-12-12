@@ -201,6 +201,19 @@ map("n", "<leader>-s", "<Cmd>lua MiniSessions.select()<CR>", { desc = "Select a 
 map("n", "<leader>-u", "<Cmd>lua MiniSessions.select('write')<CR>", { desc = "Update a session" })
 map("n", "<leader>-p", "<Cmd>lua MiniSessions.read(MiniSessions.get_latest())<CR>", { desc = "Pop the latest session" })
 
+---- LeetCode
+map("n", "<leader>Lr", "<cmd>Leet run<CR>", { desc = "Run solution" })
+map("n", "<leader>Ls", "<cmd>Leet submit<CR>", { desc = "Submit solution" })
+map("n", "<leader>Lc", "<cmd>Leet console<CR>", { desc = "Console" })
+map("n", "<leader>Ld", "<cmd>Leet desc<CR>", { desc = "Toggle description" })
+map("n", "<leader>Lh", "<cmd>Leet hints<CR>", { desc = "Hints" })
+map("n", "<leader>Li", "<cmd>Leet info<CR>", { desc = "Question info" })
+map("n", "<leader>Ll", "<cmd>Leet list<CR>", { desc = "List problems" })
+map("n", "<leader>Lq", "<cmd>Leet daily<CR>", { desc = "Question of the day" })
+map("n", "<leader>Lm", "<cmd>Leet menu<CR>", { desc = "Menu" })
+map("n", "<leader>Lb", "<cmd>Leet last_submit<CR>", { desc = "Bring back last submission" })
+map("n", "<leader>LR", "<cmd>Leet reset<CR>", { desc = "Reset to starter code" })
+
 ---- Gitsigns
 map("n", "<leader>Gr", "<Cmd>Gitsigns reset_hunk<CR>", { desc = "Reset hunk" })
 map("n", "<leader>Gp", "<Cmd>Gitsigns nav_hunk prev<CR>", { desc = "Previous hunk" })

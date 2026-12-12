@@ -96,6 +96,7 @@ M.clue = {
     { mode = "n", keys = "<leader>G", desc = "Gitsigns..." },
     { mode = "n", keys = "<leader>f", desc = "Files..." },
     { mode = "n", keys = "<leader>l", desc = "LSP..." },
+    { mode = "n", keys = "<leader>L", desc = "Leet..." },
     { mode = "n", keys = "<leader>n", desc = "Notifications..." },
     { mode = "n", keys = "<leader>p", desc = "Proj/Todos..." },
     { mode = "n", keys = "<leader>s", desc = "Snacks..." },

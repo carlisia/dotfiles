@@ -20,13 +20,16 @@ option.cursorline = true
 option.cursorlineopt = "both"
 g.markdown_folding = 1
 
--- vim.g.vscode_snippets_exclude = { "all" }
 require("luasnip.loaders.from_vscode").lazy_load {
   paths = vim.g.vscode_snippets_path or vim.fn.stdpath "config" .. "/snippets",
+  -- Ranks above plugin snippets (default 1000); see snippet_priority in configs/completion.lua.
+  override_priority = 2000,
 }
 
 require("luasnip.loaders.from_lua").load {
   paths = vim.g.lua_snippets_path or vim.fn.stdpath "config" .. "/lua/lua_snippets",
+  -- Ranks above plugin snippets (default 1000); see snippet_priority in configs/completion.lua.
+  override_priority = 2000,
 }
 
 g.root_spec = { "cwd" }

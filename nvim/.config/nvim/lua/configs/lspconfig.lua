@@ -20,6 +20,8 @@ servers["gopls"] = vim.tbl_deep_extend("force", require("go.lsp").config(), {
         "-node_modules",
       },
       expandWorkspaceToModule = true,
+      -- Suggest only packages the file already imports; unimported ones flood the menu.
+      completeUnimported = false,
     },
   },
 })

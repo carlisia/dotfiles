@@ -165,11 +165,11 @@ local function error_return(wrap, err_expr)
 end
 
 return {
-  -- Errors -------------------------------------------------------------------------
+  -- Errors (triggers start with err) -----------------------------------------------
 
   s(
     {
-      trig = "ife",
+      trig = "errif",
       dscr = {
         "if err != nil, return zero values and err.",
         "The return line is built from the enclosing function's results:",
@@ -189,10 +189,10 @@ return {
 
   s(
     {
-      trig = "ifew",
+      trig = "errifw",
       dscr = {
         "if err != nil, return zero values and a wrapped err.",
-        'Like ife, but wraps: fmt.Errorf("msg: %w", err), so errors.Is and',
+        'Like errif, but wraps: fmt.Errorf("msg: %w", err), so errors.Is and',
         "errors.AsType still see the original. In func main: log.Fatalf.",
       },
     },
@@ -208,12 +208,12 @@ return {
 
   s(
     {
-      trig = "ifc",
+      trig = "errcall",
       dscr = {
         "Call, then if err != nil return, in one statement.",
         "err is scoped to the if, so it does not clash with other errs.",
         "Use when the call returns only an error. The return line matches",
-        "the enclosing function's results, as in ife.",
+        "the enclosing function's results, as in errif.",
       },
     },
     fmta(
@@ -227,7 +227,7 @@ return {
   ),
 
   s({
-    trig = "errn",
+    trig = "errsent",
     dscr = {
       "Sentinel error: a package-level value callers compare with",
       "errors.Is(err, ErrNotFound). Name it Err...; the message is",
@@ -254,7 +254,7 @@ return {
         "[Go 1.26+: errors.AsType] The generic errors.As.",
         "Finds the first error in err's chain of type E and returns it,",
         "typed, with ok; no target variable or & needed. Name the type the",
-        "Error method is declared on: *T for a pointer receiver, as errt makes.",
+        "Error method is declared on: *T for a pointer receiver, as errtype makes.",
       },
     },
     fmta(
@@ -269,7 +269,7 @@ return {
 
   s(
     {
-      trig = "errt",
+      trig = "errtype",
       dscr = {
         "Custom error type that carries fields.",
         "Error has a pointer receiver, so return &NameError{...} and match it",
@@ -332,7 +332,7 @@ return {
   ),
 
   s(
-    { trig = "tys", dscr = "struct type" },
+    { trig = "st", dscr = "struct type" },
     fmta(
       [[
         type <> struct {
@@ -344,7 +344,7 @@ return {
   ),
 
   s(
-    { trig = "tyi", dscr = "interface type" },
+    { trig = "sti", dscr = "interface type" },
     fmta(
       [[
         type <> interface {
@@ -356,7 +356,7 @@ return {
   ),
 
   s(
-    { trig = "hf", dscr = "HTTP handler function" },
+    { trig = "httpf", dscr = "HTTP handler function" },
     fmta(
       [[
         func <>(w http.ResponseWriter, r *http.Request) {
@@ -368,7 +368,7 @@ return {
   ),
 
   s({
-    trig = "hfr",
+    trig = "httpreg",
     dscr = {
       "[Go 1.22+: method and wildcard patterns] Register a handler on a ServeMux.",
       'Patterns take a method and wildcards (Go 1.22): "GET /items/{id}",',
@@ -389,7 +389,7 @@ return {
 
   s(
     {
-      trig = "new",
+      trig = "con",
       dscr = {
         "Constructor: func NewType(...) *Type.",
         "For a pointer to a single value, no constructor is needed since",
@@ -429,10 +429,48 @@ return {
     )
   ),
 
-  -- Function literals (triggers start with f) --------------------------------------
+  s(
+    {
+      trig = "ifok",
+      dscr = {
+        "Comma-ok map lookup: the body runs only when the key is present.",
+        "A missing key yields the zero value with ok false, so ok is what",
+        "tells an absent key from a stored zero.",
+      },
+    },
+    fmta(
+      [[
+        if <>, ok := <>[<>]; ok {
+          <>
+        }
+      ]],
+      { i(1, "v"), i(2, "m"), i(3, "k"), i(0) }
+    )
+  ),
 
   s(
-    { trig = "fl", dscr = "function literal, to pass as an argument" },
+    {
+      trig = "ifty",
+      dscr = {
+        "Comma-ok type assertion: the body runs only when x holds a T.",
+        "For errors use erras instead: an assertion misses an error that",
+        "has been wrapped.",
+      },
+    },
+    fmta(
+      [[
+        if <>, ok := <>.(<>); ok {
+          <>
+        }
+      ]],
+      { i(1, "v"), i(2, "x"), i(3, "T"), i(0) }
+    )
+  ),
+
+  -- Function literals (triggers start with fli) ------------------------------------
+
+  s(
+    { trig = "fli", dscr = "function literal, to pass as an argument" },
     fmta(
       [[
         func(<>) <>{
@@ -445,10 +483,10 @@ return {
 
   s(
     {
-      trig = "fgo",
+      trig = "fligo",
       dscr = {
         "Goroutine running a function literal.",
-        "Nothing waits for it: use cwgo or cerrg when the caller must wait.",
+        "Nothing waits for it: use gowg or goerrg when the caller must wait.",
         "Capturing loop variables is safe (per-iteration since Go 1.22).",
       },
     },
@@ -464,7 +502,7 @@ return {
 
   s(
     {
-      trig = "fcall",
+      trig = "flicall",
       dscr = {
         "Function literal called where it is written: func() { ... }().",
         "Main use: a defer per loop iteration. defer runs when the enclosing",
@@ -484,7 +522,7 @@ return {
 
   s(
     {
-      trig = "fclos",
+      trig = "fliclos",
       dscr = {
         "Function returning a closure over local state.",
         "The returned literal keeps n alive between calls, and each call of",
@@ -509,7 +547,7 @@ return {
 
   s(
     {
-      trig = "fadapt",
+      trig = "fliadapt",
       dscr = {
         "Adapter: a func type with a method, like http.HandlerFunc.",
         "Lets a plain function satisfy a one-method interface:",
@@ -531,7 +569,7 @@ return {
 
   s(
     {
-      trig = "fsort",
+      trig = "flisort",
       dscr = {
         "[Go 1.21+: slices, cmp] Sort a slice in place with a comparator literal.",
         "The comparator returns <0, 0 or >0; cmp.Compare does it for any",
@@ -552,7 +590,7 @@ return {
 
   s(
     {
-      trig = "frl",
+      trig = "flirl",
       dscr = {
         "HTTP middleware: wraps a handler in another.",
         "Code before next.ServeHTTP sees the request, code after it runs",
@@ -575,7 +613,7 @@ return {
 
   s(
     {
-      trig = "fopt",
+      trig = "fliopt",
       dscr = {
         "Functional option: With... returns a literal that sets a field.",
         "NewClient(addr string, opts ...Option) builds a *Client with",
@@ -597,7 +635,7 @@ return {
 
   s(
     {
-      trig = "frec",
+      trig = "flirec",
       dscr = {
         "Deferred recover: turns a panic into an error.",
         "recover works only when called directly in a deferred function.",
@@ -620,7 +658,7 @@ return {
 
   s(
     {
-      trig = "ftime",
+      trig = "flitime",
       dscr = {
         "Time the rest of the function.",
         "The literal delays time.Since until return. Without it,",
@@ -639,7 +677,7 @@ return {
 
   s(
     {
-      trig = "fmap",
+      trig = "flimap",
       dscr = {
         "Dispatch table: a map from a name to a function literal.",
         "Replaces a switch when cases are added or looked up at run time.",
@@ -663,7 +701,7 @@ return {
 
   s(
     {
-      trig = "frecur",
+      trig = "flirecur",
       dscr = {
         "Recursive function literal, declared then assigned.",
         "A literal cannot refer to the name its own := introduces, so",
@@ -685,7 +723,7 @@ return {
 
   s(
     {
-      trig = "fiter",
+      trig = "fliiter",
       dscr = {
         "[Go 1.23+: iter.Seq] Range-over-func iterator: for v := range All() { }.",
         "The loop body arrives as yield. Return as soon as yield returns",
@@ -709,15 +747,15 @@ return {
     )
   ),
 
-  -- Concurrency (triggers start with c) ---------------------------------------------
+  -- Concurrency (triggers start with go) --------------------------------------------
 
   s(
     {
-      trig = "cwgo",
+      trig = "gowg",
       dscr = {
         "[Go 1.25+: sync.WaitGroup.Go] WaitGroup with wg.Go.",
         "wg.Go(f) replaces wg.Add(1) + go + defer wg.Done(); wg.Wait blocks",
-        "until every f returns. Needs no error handling: use cerrg when the",
+        "until every f returns. Needs no error handling: use goerrg when the",
         "funcs return errors.",
       },
     },
@@ -735,7 +773,7 @@ return {
 
   s(
     {
-      trig = "csel",
+      trig = "gosel",
       dscr = {
         "select on a channel or ctx.Done, whichever is ready first.",
         "The ctx.Done return is built from the enclosing function's results,",
@@ -757,7 +795,7 @@ return {
 
   s(
     {
-      trig = "clock",
+      trig = "golock",
       dscr = {
         "Lock and deferred Unlock.",
         "The lock is held until the function returns, so keep the function",
@@ -776,7 +814,7 @@ return {
 
   s(
     {
-      trig = "cctx",
+      trig = "goctx",
       dscr = {
         "context with a timeout, and a deferred cancel.",
         "Always defer cancel: it releases the timer when the work finishes",
@@ -795,7 +833,7 @@ return {
 
   s(
     {
-      trig = "cerrg",
+      trig = "goerrg",
       dscr = {
         "errgroup: goroutines that return errors.",
         "Import golang.org/x/sync/errgroup. Wait returns the first non-nil",
@@ -820,7 +858,7 @@ return {
 
   s(
     {
-      trig = "ctick",
+      trig = "gotick",
       dscr = {
         "Ticker loop that stops when ctx is cancelled.",
         "Since Go 1.23 an unstopped Ticker is still collected, and since",
@@ -847,7 +885,7 @@ return {
 
   s(
     {
-      trig = "cwork",
+      trig = "gowork",
       dscr = {
         "[Go 1.25+: sync.WaitGroup.Go] Worker pool: N workers ranging over one jobs channel.",
         "close(jobs) ends each worker's range loop, then wg.Wait returns.",
@@ -878,7 +916,7 @@ return {
 
   s(
     {
-      trig = "csig",
+      trig = "gosig",
       dscr = {
         "Context cancelled on Ctrl-C or SIGTERM.",
         "stop restores default handling, so a second Ctrl-C kills at once.",
@@ -1054,14 +1092,14 @@ return {
     )
   ),
 
-  -- Debugging (triggers start with t) -------------------------------------------------
+  -- Debugging (triggers start with dbg) -----------------------------------------------
 
-  s({ trig = "tpf", dscr = "fmt.Printf a value" }, fmta([[fmt.Printf("<>: %v\n", <>)]], { rep(1), i(1, "v") })),
+  s({ trig = "dbgpf", dscr = "fmt.Printf a value" }, fmta([[fmt.Printf("<>: %v\n", <>)]], { rep(1), i(1, "v") })),
 
-  s({ trig = "td", dscr = "loud debug marker" }, t 'fmt.Println("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! HERE")'),
+  s({ trig = "dbg", dscr = "loud debug marker" }, t 'fmt.Println("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! HERE")'),
 
   s({
-    trig = "tslog",
+    trig = "dbgslog",
     dscr = {
       "[Go 1.21+: log/slog] Structured log line on the default slog logger.",
       'Key-value pairs follow the message: slog.Info("saved", "id", id).',

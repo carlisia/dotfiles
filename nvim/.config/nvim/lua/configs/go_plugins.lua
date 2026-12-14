@@ -9,7 +9,7 @@ M.govim = {
   dap_debug_gui = true,
   dap_debug_keymap = true,
   comment_placeholder = "   ",
-  lsp_inlay_hints = { enable = true },
+  lsp_inlay_hints = { enable = false }, -- true turns hints on for every buffer at startup
   comment = {
     highlight = true,
   },

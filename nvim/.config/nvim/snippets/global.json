@@ -18,10 +18,5 @@
     "prefix": "hack",
     "body": [" HACK: $1"],
     "description": "Add a hack mark"
-  },
-  "add note": {
-    "prefix": "note",
-    "body": [" NOTE: $1"],
-    "description": "Add a note mark"
   }
 }

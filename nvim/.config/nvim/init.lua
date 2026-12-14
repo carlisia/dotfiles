@@ -1,6 +1,11 @@
 vim.g.base46_cache = vim.fn.stdpath "data" .. "/base46/"
 vim.g.mapleader = " "
 
+-- Go snippets come only from lua/lua_snippets/go.lua, so friendly-snippets' go.json is
+-- skipped. Set before lazy.setup(): nvim-cmp loads at startup and pulls in LuaSnip,
+-- whose NvChad config reads this while loading friendly-snippets.
+vim.g.vscode_snippets_exclude = { "go" }
+
 -- Add LuaRocks path for jsregexp (needed by LuaSnip)
 -- Neovim uses LuaJIT which is Lua 5.1 compatible
 package.path = package.path .. ";" .. vim.fn.expand "$HOME" .. "/.luarocks/share/lua/5.1/?.lua"

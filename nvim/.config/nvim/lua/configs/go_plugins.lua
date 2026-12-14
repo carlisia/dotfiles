@@ -14,7 +14,7 @@ M.govim = {
     highlight = true,
   },
   run_in_floaterm = true,
-  luasnip = true,
+  luasnip = false, -- Go snippets live in lua/lua_snippets/go.lua
   diagnostic = {
     hdlr = true,
   },

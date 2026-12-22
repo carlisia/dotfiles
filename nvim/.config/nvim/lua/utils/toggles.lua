@@ -22,7 +22,7 @@ local M = {
 function M.autoformat_on_save()
   local filetype = vim.o.filetype
   local is_excluded = M.excluded_filetypes[filetype]
-  M.excluded_filetypes[filetype] = vim.F.if_nil(not is_excluded, true)
+  M.excluded_filetypes[filetype] = not is_excluded
   local state = M.excluded_filetypes[filetype] and "disabled" or "enabled"
   vim.notify("AutoFormat on save for " .. filetype .. " " .. state)
 end

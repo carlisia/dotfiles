@@ -3,9 +3,12 @@
 --
 -- The expansions target Go 1.27 and are written in its idioms: go vet and every go fix
 -- modernizer of go1.27.1 leave them unchanged. A snippet whose code needs a release
--- newer than Go 1.20 starts its dscr with [Go 1.N+: feature], the release that added
+-- newer than Go 1.20 ends its dscr with [Go 1.N+: feature], the release that added
 -- the feature it uses. In a module whose go directive is older, the build fails, except
 -- the [Go 1.22+] ServeMux pattern: an older Go reads it as a host and never matches.
+--
+-- A dscr reads like godoc: the first line starts with the trigger and says what the
+-- snippet does, in one sentence. When to use it, an example and the pitfalls follow.
 local ls = require "luasnip"
 local s = ls.snippet
 local sn = ls.snippet_node
@@ -165,16 +168,16 @@ local function error_return(wrap, err_expr)
 end
 
 return {
-  -- Errors (triggers start with err) -----------------------------------------------
+  -- Errors (triggers start with err) ------------------------------------------------
 
   s(
     {
       trig = "errif",
       dscr = {
-        "if err != nil, return zero values and err.",
-        "The return line is built from the enclosing function's results:",
-        "a zero value for each, err for the error. In func main it calls",
-        "log.Fatal(err) instead; outside a function, plain return err.",
+        "errif returns early when err is not nil.",
+        "It writes the return line for the function you are in: a zero value",
+        "for each result, and err for the error. In func main it calls",
+        "log.Fatal(err) instead.",
       },
     },
     fmta(
@@ -191,9 +194,10 @@ return {
     {
       trig = "errifw",
       dscr = {
-        "if err != nil, return zero values and a wrapped err.",
-        'Like errif, but wraps: fmt.Errorf("msg: %w", err), so errors.Is and',
-        "errors.AsType still see the original. In func main: log.Fatalf.",
+        "errifw returns early when err is not nil, and adds a message to it.",
+        'The message says what failed: fmt.Errorf("open config: %w", err).',
+        "%w keeps the original error inside, so erris and erras still find it.",
+        "In func main it calls log.Fatalf instead.",
       },
     },
     fmta(
@@ -210,10 +214,11 @@ return {
     {
       trig = "errcall",
       dscr = {
-        "Call, then if err != nil return, in one statement.",
-        "err is scoped to the if, so it does not clash with other errs.",
-        "Use when the call returns only an error. The return line matches",
-        "the enclosing function's results, as in errif.",
+        "errcall calls a function and returns early if it fails.",
+        "Use it when the call returns only an error:",
+        "  if err := save(); err != nil {",
+        "This err exists only inside the if, so it cannot clash with another.",
+        "The return line is written for you, as in errif.",
       },
     },
     fmta(
@@ -229,14 +234,23 @@ return {
   s({
     trig = "errsent",
     dscr = {
-      "Sentinel error: a package-level value callers compare with",
-      "errors.Is(err, ErrNotFound). Name it Err...; the message is",
-      "lowercase, without trailing punctuation.",
+      "errsent declares an error that callers can check for (a sentinel error).",
+      '  var ErrNotFound = errors.New("not found")',
+      "Callers check for it with erris. Start the name with Err, and keep",
+      "the message lowercase, with no period at the end.",
     },
   }, fmta([[var Err<> = errors.New("<>")]], { i(1, "NotFound"), i(2, "not found") })),
 
   s(
-    { trig = "erris", dscr = "errors.Is check" },
+    {
+      trig = "erris",
+      dscr = {
+        "erris checks whether err is one specific error.",
+        "  if errors.Is(err, ErrNotFound) {",
+        "It also finds an error wrapped inside another, which == misses.",
+        "To check for a type of error instead, use erras.",
+      },
+    },
     fmta(
       [[
         if errors.Is(err, <>) {
@@ -251,10 +265,12 @@ return {
     {
       trig = "erras",
       dscr = {
-        "[Go 1.26+: errors.AsType] The generic errors.As.",
-        "Finds the first error in err's chain of type E and returns it,",
-        "typed, with ok; no target variable or & needed. Name the type the",
-        "Error method is declared on: *T for a pointer receiver, as errtype makes.",
+        "erras checks whether err is one type of error, and lets you read its fields.",
+        "  if target, ok := errors.AsType[*MyError](err); ok {",
+        "Inside the if, target is that error, so target.Field works. It also",
+        "finds an error wrapped inside another. Keep the * for types made",
+        "with errtype.",
+        "[Go 1.26+: errors.AsType]",
       },
     },
     fmta(
@@ -271,10 +287,10 @@ return {
     {
       trig = "errtype",
       dscr = {
-        "Custom error type that carries fields.",
-        "Error has a pointer receiver, so return &NameError{...} and match it",
-        "with errors.AsType[*NameError](err). Add Unwrap() error to expose a",
-        "wrapped cause to errors.Is and errors.AsType.",
+        "errtype declares an error type that carries extra data in its fields.",
+        "Return it as &NameError{...}. Callers read the fields with erras.",
+        "If it holds another error, add an Unwrap() error method, so that",
+        "erris and erras can find that one too.",
       },
     },
     fmta(
@@ -291,10 +307,32 @@ return {
     )
   ),
 
-  -- Declarations -------------------------------------------------------------------
+  s(
+    {
+      trig = "errrec",
+      dscr = {
+        "errrec turns a panic into an error, so the program keeps running.",
+        "The function needs a named error result: func f() (err error).",
+        "Without one, the caller never learns about the panic. Use it around",
+        "one request or one job, not in every function.",
+      },
+    },
+    fmta(
+      [[
+        defer func() {
+          if r := recover(); r != nil {
+            <>
+          }
+        }()
+      ]],
+      { i(1, 'err = fmt.Errorf("recovered: %v", r)') }
+    )
+  ),
+
+  -- Declarations --------------------------------------------------------------------
 
   s(
-    { trig = "main", dscr = "package main and func main" },
+    { trig = "main", dscr = "main starts a program: package main and an empty func main." },
     fmta(
       [[
         package main
@@ -308,7 +346,7 @@ return {
   ),
 
   s(
-    { trig = "fn", dscr = "function" },
+    { trig = "fn", dscr = "fn declares a function." },
     fmta(
       [[
         func <>(<>) <>{
@@ -320,7 +358,7 @@ return {
   ),
 
   s(
-    { trig = "meth", dscr = "method" },
+    { trig = "meth", dscr = "meth declares a method: a function that belongs to a type." },
     fmta(
       [[
         func (<> *<>) <>(<>) <>{
@@ -332,7 +370,7 @@ return {
   ),
 
   s(
-    { trig = "st", dscr = "struct type" },
+    { trig = "st", dscr = "st declares a struct type." },
     fmta(
       [[
         type <> struct {
@@ -344,7 +382,7 @@ return {
   ),
 
   s(
-    { trig = "sti", dscr = "interface type" },
+    { trig = "sti", dscr = "sti declares an interface type: a list of methods a type must have." },
     fmta(
       [[
         type <> interface {
@@ -355,8 +393,174 @@ return {
     )
   ),
 
+  s({
+    trig = "impl",
+    dscr = {
+      "impl makes the build fail if a type does not satisfy an interface.",
+      "  var _ Iface = (*Type)(nil)",
+      "Without it, a missing method is reported later, wherever the type is",
+      "used. It costs nothing at run time. To check the plain value instead",
+      "of the pointer, write Type{} in place of (*Type)(nil).",
+    },
+  }, fmta([[var _ <> = (*<>)(nil)]], { i(1, "Iface"), i(2, "Type") })),
+
   s(
-    { trig = "httpf", dscr = "HTTP handler function" },
+    {
+      trig = "con",
+      dscr = {
+        "con writes a constructor: a function that returns a type ready to use.",
+        "  func NewType() *Type {",
+        "Write one when a field needs setting up first, such as a map. If the",
+        "empty struct already works, callers can use &Type{} instead.",
+        "For a pointer to one value, new(5 * time.Second) is enough (Go 1.26).",
+      },
+    },
+    fmta(
+      [[
+        func New<>(<>) *<> {
+          return &<>{<>}
+        }
+      ]],
+      { i(1, "Type"), i(2), rep(1), rep(1), i(0) }
+    )
+  ),
+
+  s(
+    {
+      trig = "conmap",
+      dscr = {
+        "conmap declares a struct with a map field, and the constructor for it.",
+        "The constructor makes the map, because writing to a nil map panics.",
+        "A slice field needs no constructor: append works on a nil slice.",
+      },
+    },
+    fmta(
+      [[
+        type <> struct {
+          <> map[<>]<>
+        }
+
+        func New<>() *<> {
+          return &<>{<>: make(map[<>]<>)}
+        }
+      ]],
+      {
+        i(1, "Type"),
+        i(2, "items"),
+        i(3, "string"),
+        i(4, "string"),
+        rep(1),
+        rep(1),
+        rep(1),
+        rep(2),
+        rep(3),
+        rep(4),
+      }
+    )
+  ),
+
+  s(
+    {
+      trig = "conopt",
+      dscr = {
+        "conopt adds optional settings to a constructor (as functional options).",
+        "Callers pass only the settings they want to change:",
+        '  NewClient("host", WithTimeout(time.Second))',
+        "Write one With... function per setting. The constructor takes",
+        "opts ...Option, fills in its defaults, then applies each option:",
+        "  for _, opt := range opts { opt(c) }",
+        "For a second setting, delete the repeated type Option line.",
+      },
+    },
+    fmta(
+      [[
+        type Option func(*<>)
+
+        func With<>(v <>) Option {
+          return func(c *<>) { c.<> = v }
+        }
+      ]],
+      { i(1, "Client"), i(2, "Timeout"), i(3, "time.Duration"), rep(1), rep(2) }
+    )
+  ),
+
+  -- Maps (triggers start with map) --------------------------------------------------
+
+  s({
+    trig = "mapi",
+    dscr = {
+      "mapi instantiates an empty map, ready to write to.",
+      "  m := make(map[string]int)",
+      "If you know how many entries are coming, make(map[K]V, n) saves work.",
+      "To start with entries in it, use mapv. Looping over a map visits the",
+      "keys in random order.",
+    },
+  }, fmta([[<> := make(map[<>]<>)]], { i(1, "m"), i(2, "string"), i(3, "int") })),
+
+  s({
+    trig = "mapd",
+    dscr = {
+      "mapd declares a map without creating it.",
+      "  var m map[string]int",
+      "m is nil: reading from it is safe, but writing to it panics. Assign",
+      "a map first, with make or a literal.",
+    },
+  }, fmta([[var <> map[<>]<>]], { i(1, "m"), i(2, "string"), i(3, "int") })),
+
+  s(
+    {
+      trig = "mapv",
+      dscr = {
+        "mapv creates a map that already has values in it.",
+        '  m := map[string]int{"key": 1}',
+        "Over several lines, every entry ends in a comma, even the last one.",
+        "Writing the same constant key twice fails the build.",
+      },
+    },
+    fmta(
+      [[
+        <> := map[<>]<>{
+          <>: <>,<>
+        }
+      ]],
+      { i(1, "m"), i(2, "string"), i(3, "int"), i(4, '"key"'), i(5, "1"), i(0) }
+    )
+  ),
+
+  -- Slices --------------------------------------------------------------------------
+
+  s(
+    {
+      trig = "sort",
+      dscr = {
+        "sort sorts a slice by a field, changing the slice itself.",
+        "For largest first, swap a and b. To break ties, add a second field:",
+        "  cmp.Or(cmp.Compare(a.X, b.X), cmp.Compare(a.Y, b.Y))",
+        "slices.SortStableFunc keeps equal elements in their original order.",
+        "[Go 1.21+: slices, cmp] [Go 1.22+: cmp.Or]",
+      },
+    },
+    fmta(
+      [[
+        slices.SortFunc(<>, func(a, b <>) int {
+          return cmp.Compare(a.<>, b.<>)
+        })
+      ]],
+      { i(1, "xs"), i(2, "T"), i(3, "Field"), rep(3) }
+    )
+  ),
+
+  -- HTTP (triggers start with http) -------------------------------------------------
+
+  s(
+    {
+      trig = "httpf",
+      dscr = {
+        "httpf declares an HTTP handler: the function that answers a request.",
+        "Read the request from r, and write the response to w.",
+        "Connect it to a path with httpreg.",
+      },
+    },
     fmta(
       [[
         func <>(w http.ResponseWriter, r *http.Request) {
@@ -370,53 +574,217 @@ return {
   s({
     trig = "httpreg",
     dscr = {
-      "[Go 1.22+: method and wildcard patterns] Register a handler on a ServeMux.",
-      'Patterns take a method and wildcards (Go 1.22): "GET /items/{id}",',
-      'read with r.PathValue("id"). A pattern ending in / matches the',
-      "whole subtree. First field: http for the default mux, or your mux.",
+      "httpreg adds a route: it sends matching requests to a handler.",
+      '  mux.HandleFunc("GET /users/{id}", handler)',
+      'The handler reads {id} with r.PathValue("id"). A path that ends in /',
+      "also matches everything under it. First field: your router, or http",
+      "for Go's default one.",
+      "[Go 1.22+: method and wildcard patterns]",
     },
   }, fmta([[<>.HandleFunc("<>", <>)]], { i(1, "http"), i(2, "GET /"), i(3, "handler") })),
 
-  s({
-    trig = "impl",
-    dscr = {
-      "Compile-time check that *Type implements Iface.",
-      "Costs nothing at run time. A missing or mismatched method fails the",
-      "build here, with a message naming it, instead of at a distant",
-      "assignment. Use Type{} instead of (*Type)(nil) for value receivers.",
-    },
-  }, fmta([[var _ <> = (*<>)(nil)]], { i(1, "Iface"), i(2, "Type") })),
-
   s(
     {
-      trig = "con",
+      trig = "httpmux",
       dscr = {
-        "Constructor: func NewType(...) *Type.",
-        "For a pointer to a single value, no constructor is needed since",
-        "Go 1.26: new(expr) allocates and initializes, as in",
-        "Timeout: new(5 * time.Second) for a *time.Duration field.",
+        "httpmux creates a router with one route, and starts an HTTP server.",
+        "Put it inside main. Add other routes above ListenAndServe, because",
+        "nothing after it runs while the server is up.",
+        'The handler reads {id} with r.PathValue("id").',
+        "GET / matches every GET path; GET /{$} matches only the homepage.",
+        "[Go 1.22+: method and wildcard patterns]",
       },
     },
     fmta(
       [[
-        func New<>(<>) *<> {
-          return &<>{<>}
-        }
+        mux := http.NewServeMux()
+        mux.HandleFunc("<>", <>)
+        <>
+        log.Fatal(http.ListenAndServe("<>", mux))
       ]],
-      { i(1, "Type"), i(2), rep(1), rep(1), i(0) }
+      { i(1, "GET /users/{id}"), i(2, "handler"), i(3), i(4, "localhost:8080") }
     )
   ),
 
-  -- Control flow -------------------------------------------------------------------
+  s(
+    {
+      trig = "httpmw",
+      dscr = {
+        "httpmw writes HTTP middleware: code that runs around every request.",
+        "Use it for things all routes need, such as logging or a login check.",
+        "Code above next.ServeHTTP runs before the handler; code below it runs",
+        "after. To apply it, wrap the router:",
+        '  http.ListenAndServe("localhost:8080", logging(mux))',
+      },
+    },
+    fmta(
+      [[
+        func <>(next http.Handler) http.Handler {
+          return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            <>
+            next.ServeHTTP(w, r)
+          })
+        }
+      ]],
+      { i(1, "logging"), i(0) }
+    )
+  ),
+
+  -- Feature packages (triggers start with feat) -------------------------------------
+
+  -- feath, feats and featm expand to three files that build together: one package per
+  -- feature, and the main that wires the features into a server.
+  s(
+    {
+      trig = "feath",
+      dscr = {
+        "feath writes the HTTP endpoints for one feature.",
+        "File: internal/users/handler.go. Needs feats in the same folder.",
+        "Each handler reads the request, calls the service and writes the",
+        "response. For a new endpoint, add a route in Register, then write its",
+        "method.",
+        "[Go 1.22+: method and wildcard patterns]",
+      },
+    },
+    fmta(
+      [[
+        package <>
+
+        import (
+          "encoding/json"
+          "net/http"
+        )
+
+        type Handler struct {
+          service *Service
+        }
+
+        func NewHandler(s *Service) *Handler {
+          return &Handler{service: s}
+        }
+
+        func (h *Handler) Register(mux *http.ServeMux) {
+          mux.HandleFunc("GET /<>/{id}", h.get)
+          mux.HandleFunc("POST /<>", h.create)<>
+        }
+
+        func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+          v, err := h.service.Get(r.Context(), r.PathValue("id"))
+          if err != nil {
+            http.Error(w, "not found", http.StatusNotFound)
+            return
+          }
+          writeJSON(w, http.StatusOK, v)
+        }
+
+        func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+          v, err := h.service.Create(r.Context(), r.FormValue("name"))
+          if err != nil {
+            http.Error(w, err.Error(), http.StatusBadRequest)
+            return
+          }
+          writeJSON(w, http.StatusCreated, v)
+        }
+
+        func writeJSON(w http.ResponseWriter, status int, v any) {
+          w.Header().Set("Content-Type", "application/json")
+          w.WriteHeader(status)
+          json.NewEncoder(w).Encode(v)
+        }
+      ]],
+      { i(1, "users"), rep(1), rep(1), i(0) }
+    )
+  ),
+
+  s(
+    {
+      trig = "feats",
+      dscr = {
+        "feats writes the business logic for one feature: its data and its rules.",
+        "File: internal/users/service.go. The feath handlers call it.",
+        "Nothing here knows about HTTP, so tests can call it directly.",
+        "Get and Create are placeholders that save nothing: replace them with",
+        "real code. To use a database, pass it to NewService.",
+      },
+    },
+    fmta(
+      [[
+        package <>
+
+        import (
+          "context"
+          "errors"
+        )
+
+        type <> struct {
+          ID   string `json:"id"`
+          Name string `json:"name"`
+        }
+
+        type Service struct{}
+
+        func NewService() *Service {
+          return &Service{}
+        }
+
+        func (s *Service) Get(ctx context.Context, id string) (<>, error) {
+          return <>{ID: id}, nil
+        }
+
+        func (s *Service) Create(ctx context.Context, name string) (<>, error) {
+          if name == "" {
+            return <>{}, errors.New("name is required")
+          }
+          return <>{ID: "1", Name: name}, nil
+        }
+      ]],
+      { i(1, "users"), i(2, "User"), rep(2), rep(2), rep(2), rep(2), rep(2) }
+    )
+  ),
+
+  s(
+    {
+      trig = "featm",
+      dscr = {
+        "featm writes the main.go that plugs the features in and starts the server.",
+        "File: cmd/server/main.go. Needs feath and feats for each feature.",
+        "First field: the module path, from the first line of go.mod.",
+        "For another feature, add its import and one more Register line.",
+      },
+    },
+    fmta(
+      [[
+        package main
+
+        import (
+          "log"
+          "net/http"
+
+          "<>/internal/<>"
+        )
+
+        func main() {
+          mux := http.NewServeMux()
+
+          <>.NewHandler(<>.NewService()).Register(mux)<>
+
+          log.Fatal(http.ListenAndServe("<>", mux))
+        }
+      ]],
+      { i(1, "myapp"), i(2, "users"), rep(2), rep(2), i(3), i(4, "localhost:8080") }
+    )
+  ),
+
+  -- Control flow --------------------------------------------------------------------
 
   s(
     {
       trig = "forr",
       dscr = {
-        "for range over a slice, array, map, string or channel.",
-        "Also over an int, for i := range 10 (Go 1.22), and over an",
-        "iterator function (Go 1.23). Loop variables are per-iteration since",
-        "Go 1.22, so closures and goroutines can capture them safely.",
+        "forr loops over a slice, array, map, string or channel.",
+        "For a channel, or to count with for i := range 10 (Go 1.22), keep",
+        "only one variable. Each pass gets its own copy of the variables",
+        "(Go 1.22), so goroutines can use them safely.",
       },
     },
     fmta(
@@ -431,11 +799,40 @@ return {
 
   s(
     {
+      trig = "foriter",
+      dscr = {
+        "foriter writes a function that callers can loop over (an iterator).",
+        "  for v := range All() {",
+        "Call yield once for each value. It returns false when the caller",
+        "leaves the loop: return right away, because calling it again panics.",
+        "For pairs, use iter.Seq2[K, V] and yield(k, v).",
+        "[Go 1.23+: iter.Seq]",
+      },
+    },
+    fmta(
+      [[
+        func <>(<>) iter.Seq[<>] {
+          return func(yield func(<>) bool) {
+            for <> {
+              if !yield(<>) {
+                return
+              }
+            }
+          }
+        }
+      ]],
+      { i(1, "All"), i(2), i(3, "T"), rep(3), i(4, "_, v := range xs"), i(5, "v") }
+    )
+  ),
+
+  s(
+    {
       trig = "ifok",
       dscr = {
-        "Comma-ok map lookup: the body runs only when the key is present.",
-        "A missing key yields the zero value with ok false, so ok is what",
-        "tells an absent key from a stored zero.",
+        "ifok looks up a key in a map, and runs the body only if it is there.",
+        "  if v, ok := m[k]; ok {",
+        "A missing key gives you the zero value, so ok is how you tell a",
+        "missing key from a stored 0.",
       },
     },
     fmta(
@@ -452,9 +849,10 @@ return {
     {
       trig = "ifty",
       dscr = {
-        "Comma-ok type assertion: the body runs only when x holds a T.",
-        "For errors use erras instead: an assertion misses an error that",
-        "has been wrapped.",
+        "ifty checks whether an interface value holds one type (with a type assertion).",
+        "  if v, ok := x.(T); ok {",
+        "Inside the if, v has that type. Without ok, the wrong type panics.",
+        "For errors use erras, which also finds wrapped ones.",
       },
     },
     fmta(
@@ -467,10 +865,10 @@ return {
     )
   ),
 
-  -- Function literals (triggers start with fli) ------------------------------------
+  -- Function literals (triggers start with fli) -------------------------------------
 
   s(
-    { trig = "fli", dscr = "function literal, to pass as an argument" },
+    { trig = "fli", dscr = "fli writes a function with no name, to pass as an argument." },
     fmta(
       [[
         func(<>) <>{
@@ -483,31 +881,12 @@ return {
 
   s(
     {
-      trig = "fligo",
-      dscr = {
-        "Goroutine running a function literal.",
-        "Nothing waits for it: use gowg or goerrg when the caller must wait.",
-        "Capturing loop variables is safe (per-iteration since Go 1.22).",
-      },
-    },
-    fmta(
-      [[
-        go func() {
-          <>
-        }()
-      ]],
-      { i(0) }
-    )
-  ),
-
-  s(
-    {
       trig = "flicall",
       dscr = {
-        "Function literal called where it is written: func() { ... }().",
-        "Main use: a defer per loop iteration. defer runs when the enclosing",
-        "function returns, so a defer f.Close() in a plain loop body keeps",
-        "every file open until then; inside this literal it runs each pass.",
+        "flicall writes a function with no name, and calls it right there.",
+        "Main use: running a defer on every pass of a loop. defer waits for",
+        "the function to return, so in a plain loop f.Close() leaves every",
+        "file open until the end. Inside this one, each file closes in turn.",
       },
     },
     fmta(
@@ -524,11 +903,12 @@ return {
     {
       trig = "fliclos",
       dscr = {
-        "Function returning a closure over local state.",
-        "The returned literal keeps n alive between calls, and each call of",
-        "Counter() starts a fresh n. A struct with methods is the",
-        "alternative once there is more than one operation. Not safe for",
-        "concurrent calls without a mutex.",
+        "fliclos writes a function that returns a function with memory (a closure).",
+        "  next := Counter()",
+        "Every call to next() sees n as the last call left it. Calling",
+        "Counter() again starts a separate n. If you need more than one",
+        "operation, use a struct with methods. Add a mutex if goroutines",
+        "share it.",
       },
     },
     fmta(
@@ -549,10 +929,11 @@ return {
     {
       trig = "fliadapt",
       dscr = {
-        "Adapter: a func type with a method, like http.HandlerFunc.",
-        "Lets a plain function satisfy a one-method interface:",
-        "var c Checker = CheckFunc(func() error { return ping() }).",
-        "Name the method after the interface's, and pass the args through.",
+        "fliadapt lets a plain function stand in for an interface (as an adapter).",
+        "For an interface Checker with one method, Check() error:",
+        "  var c Checker = CheckFunc(func() error { return ping() })",
+        "Without it, you would declare a struct just to hold that method.",
+        "Name the method after the interface's. http.HandlerFunc works this way.",
       },
     },
     fmta(
@@ -569,119 +950,12 @@ return {
 
   s(
     {
-      trig = "flisort",
-      dscr = {
-        "[Go 1.21+: slices, cmp] Sort a slice in place with a comparator literal.",
-        "The comparator returns <0, 0 or >0; cmp.Compare does it for any",
-        "ordered type, floats' NaN included. Break ties with cmp.Or:",
-        "cmp.Or(cmp.Compare(a.X, b.X), strings.Compare(a.Y, b.Y)).",
-        "slices.SortStableFunc keeps equal elements in their order.",
-      },
-    },
-    fmta(
-      [[
-        slices.SortFunc(<>, func(a, b <>) int {
-          return cmp.Compare(a.<>, b.<>)
-        })
-      ]],
-      { i(1, "xs"), i(2, "T"), i(3, "Field"), rep(3) }
-    )
-  ),
-
-  s(
-    {
-      trig = "flirl",
-      dscr = {
-        "HTTP middleware: wraps a handler in another.",
-        "Code before next.ServeHTTP sees the request, code after it runs",
-        'once the response is written. Wrap with mux.Handle("/",',
-        "logging(h)); when nesting, the outermost sees the request first.",
-      },
-    },
-    fmta(
-      [[
-        func <>(next http.Handler) http.Handler {
-          return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-            <>
-            next.ServeHTTP(w, r)
-          })
-        }
-      ]],
-      { i(1, "logging"), i(0) }
-    )
-  ),
-
-  s(
-    {
-      trig = "fliopt",
-      dscr = {
-        "Functional option: With... returns a literal that sets a field.",
-        "NewClient(addr string, opts ...Option) builds a *Client with",
-        "defaults, then runs each opt on it, so callers name only what they",
-        "change. Keep the type Option line once; delete it on later uses.",
-      },
-    },
-    fmta(
-      [[
-        type Option func(*<>)
-
-        func With<>(v <>) Option {
-          return func(c *<>) { c.<> = v }
-        }
-      ]],
-      { i(1, "Client"), i(2, "Timeout"), i(3, "time.Duration"), rep(1), rep(2) }
-    )
-  ),
-
-  s(
-    {
-      trig = "flirec",
-      dscr = {
-        "Deferred recover: turns a panic into an error.",
-        "recover works only when called directly in a deferred function.",
-        "Setting err needs a named result, func f() (err error); without one",
-        "the panic is silently swallowed. Recover at a boundary (a request,",
-        "a job), not in every function.",
-      },
-    },
-    fmta(
-      [[
-        defer func() {
-          if r := recover(); r != nil {
-            <>
-          }
-        }()
-      ]],
-      { i(1, 'err = fmt.Errorf("recovered: %v", r)') }
-    )
-  ),
-
-  s(
-    {
-      trig = "flitime",
-      dscr = {
-        "Time the rest of the function.",
-        "The literal delays time.Since until return. Without it,",
-        "defer log.Printf(..., time.Since(start)) evaluates its arguments",
-        "at the defer statement and always logs about 0s.",
-      },
-    },
-    fmta(
-      [[
-        start := time.Now()
-        defer func() { <> }()
-      ]],
-      { i(1, 'log.Printf("took %v", time.Since(start))') }
-    )
-  ),
-
-  s(
-    {
       trig = "flimap",
       dscr = {
-        "Dispatch table: a map from a name to a function literal.",
-        "Replaces a switch when cases are added or looked up at run time.",
-        "The return line assumes the function returns only an error.",
+        "flimap runs a function picked by name (from a dispatch table).",
+        "Use it in place of a long switch, or when names are added at run time.",
+        "An unknown name returns an error, so the function you put this in",
+        "must return only an error.",
       },
     },
     fmta(
@@ -703,10 +977,10 @@ return {
     {
       trig = "flirecur",
       dscr = {
-        "Recursive function literal, declared then assigned.",
-        "A literal cannot refer to the name its own := introduces, so",
-        "declare var walk func(...) first, then assign; the body calls walk.",
-        "Use when the helper only makes sense inside one function.",
+        "flirecur writes a recursive function inside another function.",
+        "It calls itself. Use it for a helper that only one function needs, as",
+        "when walking a tree. The var line comes first because the body can only",
+        "use a name that already exists.",
       },
     },
     fmta(
@@ -721,42 +995,36 @@ return {
     )
   ),
 
+  -- Concurrency (triggers start with go) --------------------------------------------
+
   s(
     {
-      trig = "fliiter",
+      trig = "gofn",
       dscr = {
-        "[Go 1.23+: iter.Seq] Range-over-func iterator: for v := range All() { }.",
-        "The loop body arrives as yield. Return as soon as yield returns",
-        "false (the loop broke); calling yield again after that panics.",
-        "Use iter.Seq2[K, V] and yield(k, v) for pairs.",
+        "gofn starts a goroutine: code that runs alongside the rest.",
+        "Nothing waits for it, and it dies when main returns. To wait for it,",
+        "use gowg, or goerrg if the work can fail.",
+        "Using loop variables inside it is safe (Go 1.22).",
       },
     },
     fmta(
       [[
-        func <>(<>) iter.Seq[<>] {
-          return func(yield func(<>) bool) {
-            for <> {
-              if !yield(<>) {
-                return
-              }
-            }
-          }
-        }
+        go func() {
+          <>
+        }()
       ]],
-      { i(1, "All"), i(2), i(3, "T"), rep(3), i(4, "_, v := range xs"), i(5, "v") }
+      { i(0) }
     )
   ),
-
-  -- Concurrency (triggers start with go) --------------------------------------------
 
   s(
     {
       trig = "gowg",
       dscr = {
-        "[Go 1.25+: sync.WaitGroup.Go] WaitGroup with wg.Go.",
-        "wg.Go(f) replaces wg.Add(1) + go + defer wg.Done(); wg.Wait blocks",
-        "until every f returns. Needs no error handling: use goerrg when the",
-        "funcs return errors.",
+        "gowg runs goroutines and waits for all of them (with a WaitGroup).",
+        "Call wg.Go once per goroutine. wg.Wait blocks until they all return.",
+        "If the work can fail, use goerrg.",
+        "[Go 1.25+: sync.WaitGroup.Go]",
       },
     },
     fmta(
@@ -775,9 +1043,9 @@ return {
     {
       trig = "gosel",
       dscr = {
-        "select on a channel or ctx.Done, whichever is ready first.",
-        "The ctx.Done return is built from the enclosing function's results,",
-        "returning ctx.Err(). Add a default case to make it non-blocking.",
+        "gosel waits for a channel or a cancelled ctx, whichever is first (with select).",
+        "If ctx is cancelled, it returns ctx.Err(), with the return line",
+        "written for you. To check without waiting, add a default case.",
       },
     },
     fmta(
@@ -797,10 +1065,10 @@ return {
     {
       trig = "golock",
       dscr = {
-        "Lock and deferred Unlock.",
-        "The lock is held until the function returns, so keep the function",
-        "short. Pass mutex-holding structs by pointer: copying one copies",
-        "the lock (go vet copylocks).",
+        "golock locks a mutex until the function returns.",
+        "One goroutine at a time gets past Lock, so keep the function short.",
+        "Pass a struct that holds a mutex by pointer: a copy gets its own lock,",
+        "which protects nothing.",
       },
     },
     fmta(
@@ -816,10 +1084,11 @@ return {
     {
       trig = "goctx",
       dscr = {
-        "context with a timeout, and a deferred cancel.",
-        "Always defer cancel: it releases the timer when the work finishes",
-        "early (go vet lostcancel). In tests start from t.Context(), in main",
-        "from context.Background().",
+        "goctx puts a time limit on work (with a context timeout).",
+        "Pass ctx to the calls it should limit. Keep the defer cancel() line:",
+        "it frees the timer when the work finishes early.",
+        "First field: the ctx you already have, context.Background() in main,",
+        "or t.Context() in a test.",
       },
     },
     fmta(
@@ -835,10 +1104,10 @@ return {
     {
       trig = "goerrg",
       dscr = {
-        "errgroup: goroutines that return errors.",
-        "Import golang.org/x/sync/errgroup. Wait returns the first non-nil",
-        "error, and the derived ctx is cancelled as soon as one func fails,",
-        "so the others can stop. g.SetLimit(n) caps how many run at once.",
+        "goerrg runs goroutines that can fail, and gives you the first error (with errgroup).",
+        "When one fails, ctx is cancelled so that the others can stop.",
+        "g.SetLimit(n) caps how many run at once.",
+        "Import golang.org/x/sync/errgroup, which is not in the standard library.",
       },
     },
     fmta(
@@ -860,10 +1129,9 @@ return {
     {
       trig = "gotick",
       dscr = {
-        "Ticker loop that stops when ctx is cancelled.",
-        "Since Go 1.23 an unstopped Ticker is still collected, and since",
-        "Go 1.27 its channel is always unbuffered, so no stale tick arrives",
-        "after Stop or Reset. The deferred Stop is still the clear form.",
+        "gotick runs code at a regular interval until ctx is cancelled (with a ticker).",
+        "The first run comes after one full interval, not right away.",
+        "If a run takes longer than the interval, the missed ticks are dropped.",
       },
     },
     fmta(
@@ -887,10 +1155,11 @@ return {
     {
       trig = "gowork",
       dscr = {
-        "[Go 1.25+: sync.WaitGroup.Go] Worker pool: N workers ranging over one jobs channel.",
-        "close(jobs) ends each worker's range loop, then wg.Wait returns.",
-        "jobs is unbuffered, so the producer moves at the workers' pace.",
-        "Collect results through a second channel or a slice by index.",
+        "gowork shares jobs among a fixed number of goroutines (as a worker pool).",
+        "Each worker takes the next job as soon as it is free. close(jobs)",
+        "tells them there are no more, and wg.Wait waits for the last ones.",
+        "To collect results, send them on a second channel.",
+        "[Go 1.25+: sync.WaitGroup.Go]",
       },
     },
     fmta(
@@ -918,10 +1187,11 @@ return {
     {
       trig = "gosig",
       dscr = {
-        "Context cancelled on Ctrl-C or SIGTERM.",
-        "stop restores default handling, so a second Ctrl-C kills at once.",
-        "Since Go 1.26 the cancel cause names the signal: read it with",
-        "context.Cause(ctx). Imports: os, os/signal, syscall.",
+        "gosig cancels ctx on Ctrl-C or SIGTERM, for a clean shutdown.",
+        "Put it in main and pass ctx to the work that should stop. SIGTERM is",
+        "how the system asks a program to quit. Once stop() has run, Ctrl-C",
+        "kills the program as usual. context.Cause(ctx) names the signal",
+        "(Go 1.26). Imports: os, os/signal, syscall.",
       },
     },
     fmta(
@@ -933,10 +1203,16 @@ return {
     )
   ),
 
-  -- Tests (triggers start with t) -----------------------------------------------------
+  -- Tests (triggers start with t) ---------------------------------------------------
 
   s(
-    { trig = "test", dscr = "test function" },
+    {
+      trig = "test",
+      dscr = {
+        "test declares a test function.",
+        "t.Errorf reports a failure and carries on; t.Fatalf stops the test.",
+      },
+    },
     fmta(
       [[
         func Test<>(t *testing.T) {
@@ -951,10 +1227,10 @@ return {
     {
       trig = "tbt",
       dscr = {
-        "Table-driven test; each case runs as a named subtest.",
-        "Run one case with go test -run 'TestName/case_name' (spaces become",
-        "_). Loop variables are per-iteration since Go 1.22, so calling",
-        "t.Parallel() inside t.Run is safe without tt := tt.",
+        "tbt runs the same test on a list of cases (as a table-driven test).",
+        "Put it inside a test function. Each case has a name and is reported",
+        "separately. To run only one, with spaces in its name written as _:",
+        "  go test -run 'TestName/case_name'",
       },
     },
     fmta(
@@ -982,10 +1258,10 @@ return {
     {
       trig = "tbench",
       dscr = {
-        "[Go 1.24+: testing.B.Loop] Benchmark with b.Loop.",
-        "b.Loop times only the loop, so setup above it is excluded, and keeps",
-        "the body from being optimized away. Since Go 1.26 it no longer",
-        "blocks inlining. Replaces for i := 0; i < b.N; i++.",
+        "tbench measures how fast code runs (with a benchmark).",
+        "Put the code to measure inside the loop. Setup above the loop is not",
+        "counted. Run it with go test -bench=.",
+        "[Go 1.24+: testing.B.Loop]",
       },
     },
     fmta(
@@ -1004,9 +1280,10 @@ return {
     {
       trig = "tcmp",
       dscr = {
-        "Compare with cmp.Diff from github.com/google/go-cmp/cmp.",
-        "Not the standard library's cmp package. Prints a -want +got diff.",
-        "Unexported fields need cmp.AllowUnexported or cmpopts options.",
+        "tcmp compares two values in a test, and prints what differs.",
+        "Lines with - are what you wanted; lines with + are what you got.",
+        "Import github.com/google/go-cmp/cmp, not the standard cmp package.",
+        "Structs with unexported fields also need cmp.AllowUnexported.",
       },
     },
     fmta(
@@ -1023,8 +1300,9 @@ return {
     {
       trig = "th",
       dscr = {
-        "Test helper: t.Helper() makes a failure report the caller's line",
-        "instead of a line inside this function.",
+        "th declares a test helper: a function that several tests share.",
+        "t.Helper() makes a failure point at the test that called it, not at a",
+        "line in here.",
       },
     },
     fmta(
@@ -1041,9 +1319,10 @@ return {
   s({
     trig = "tctx",
     dscr = {
-      "[Go 1.24+: testing.T.Context] A context cancelled just before the test's",
-      "Cleanup functions run. Replaces context.WithCancel(...) plus a",
-      "deferred cancel in tests (go fix testingcontext).",
+      "tctx gets a context that is cancelled when the test ends.",
+      "Pass it to the code you are testing. The cancel comes just before the",
+      "test's Cleanup functions run.",
+      "[Go 1.24+: testing.T.Context]",
     },
   }, t "ctx := t.Context()"),
 
@@ -1051,10 +1330,12 @@ return {
     {
       trig = "tfuzz",
       dscr = {
-        "Fuzz test: f.Add seeds the corpus, and its arguments must match",
-        "the fuzz function's parameters after t, in order and type.",
-        "Run with go test -fuzz=FuzzName; failing inputs are saved under",
-        "testdata/fuzz and rerun by plain go test.",
+        "tfuzz tries generated inputs to find one that breaks your code (with a fuzz test).",
+        "f.Add gives it an example input to start from. Its arguments must",
+        "match the ones after t, in order and type. Run it with:",
+        "  go test -fuzz=FuzzName",
+        "A failing input is saved under testdata/fuzz, and plain go test",
+        "tries it again from then on.",
       },
     },
     fmta(
@@ -1074,10 +1355,10 @@ return {
     {
       trig = "tex",
       dscr = {
-        "Example function: go test runs it and compares stdout with the",
-        "// Output: comment; go doc shows it beside the API. Use",
-        "// Unordered output: for map order. Without an Output comment it",
-        "compiles but does not run. go doc -ex lists examples (Go 1.27).",
+        "tex writes an example that shows in the docs and is checked by go test.",
+        "go test compares what it prints with the // Output: comment. If the",
+        "order can change, use // Unordered output: instead. With neither",
+        "comment, it compiles but never runs.",
       },
     },
     fmta(
@@ -1092,19 +1373,44 @@ return {
     )
   ),
 
-  -- Debugging (triggers start with dbg) -----------------------------------------------
+  -- Debugging (triggers start with dbg) ---------------------------------------------
 
-  s({ trig = "dbgpf", dscr = "fmt.Printf a value" }, fmta([[fmt.Printf("<>: %v\n", <>)]], { rep(1), i(1, "v") })),
+  s(
+    { trig = "dbgpf", dscr = "dbgpf prints a value and its name (with fmt.Printf)." },
+    fmta([[fmt.Printf("<>: %v\n", <>)]], { rep(1), i(1, "v") })
+  ),
 
-  s({ trig = "dbg", dscr = "loud debug marker" }, t 'fmt.Println("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! HERE")'),
+  s(
+    { trig = "dbg", dscr = "dbg prints a loud HERE line, to show that the code got this far." },
+    t 'fmt.Println("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! HERE")'
+  ),
 
   s({
     trig = "dbgslog",
     dscr = {
-      "[Go 1.21+: log/slog] Structured log line on the default slog logger.",
-      'Key-value pairs follow the message: slog.Info("saved", "id", id).',
-      'slog.With("req", id) returns a logger that adds the pair to every',
-      "line; slog.SetDefault changes where output goes.",
+      "dbgslog logs a message with named values (as structured logging with slog).",
+      '  slog.Info("saved", "id", id)',
+      'slog.With("req", id) returns a logger that adds that pair to every',
+      "line. slog.SetDefault changes where the output goes.",
+      "[Go 1.21+: log/slog]",
     },
   }, fmta([[slog.Info("<>", "<>", <>)]], { i(1, "msg"), i(2, "key"), i(3, "v") })),
+
+  s(
+    {
+      trig = "dbgtime",
+      dscr = {
+        "dbgtime logs how long a function took.",
+        "Put it at the top of the function. Keep the func() wrapper: without",
+        "it, time.Since runs right away and always reports about 0s.",
+      },
+    },
+    fmta(
+      [[
+        start := time.Now()
+        defer func() { <> }()
+      ]],
+      { i(1, 'log.Printf("took %v", time.Since(start))') }
+    )
+  ),
 }

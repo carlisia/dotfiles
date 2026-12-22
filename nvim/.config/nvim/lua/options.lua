@@ -15,6 +15,29 @@ vim.api.nvim_set_hl(0, "SnacksPickerGitStatusUntracked", { link = "Special" })
 
 vim.opt.guicursor = "n-v-c-sm:block,i-ci-ve:ver25,r-cr-o:hor20" -- just in case
 
+-- Select mode, where typing replaces a highlighted snippet placeholder, shows the
+-- Insert bar. guicursor has no entry for Select and draws it with Visual's, so the
+-- Visual entry is overridden for as long as Select mode lasts. \19 is Ctrl-S, the
+-- mode() value of blockwise Select.
+local guicursor = vim.o.guicursor
+local select_cursor = vim.api.nvim_create_augroup("select_mode_cursor", { clear = true })
+vim.api.nvim_create_autocmd("ModeChanged", {
+  group = select_cursor,
+  pattern = "*:[sS\19]*",
+  callback = function()
+    vim.o.guicursor = guicursor .. ",v:ver25"
+  end,
+})
+vim.api.nvim_create_autocmd("ModeChanged", {
+  group = select_cursor,
+  pattern = "[sS\19]*:*",
+  callback = function()
+    if not vim.api.nvim_get_mode().mode:match "^[sS\19]" then
+      vim.o.guicursor = guicursor
+    end
+  end,
+})
+
 opt.termguicolors = true
 option.cursorline = true
 option.cursorlineopt = "both"

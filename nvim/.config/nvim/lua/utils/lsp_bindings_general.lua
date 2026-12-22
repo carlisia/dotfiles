@@ -27,12 +27,13 @@ local _, snacks = pcall(require, "snacks")
 
 -- Runs a go.nvim command from the buffer's go.mod dir, then restores the cwd. go.nvim
 -- spawns `go test` in nvim's cwd, which may be a repo root with the module in a subdir.
--- cmd is an Ex command string or a function.
-local function in_go_module(cmd)
+-- cmd is an Ex command string or a function. path, when given, picks the module
+-- holding that file or dir in place of the buffer's.
+local function in_go_module(cmd, path)
   local run = type(cmd) == "function" and cmd or function()
     vim.cmd(cmd)
   end
-  local root = vim.fs.root(0, "go.mod")
+  local root = vim.fs.root(path or 0, "go.mod")
   if not root then
     return run()
   end
@@ -65,15 +66,21 @@ local function go_buffer_test_names()
   return names
 end
 
+-- The buffer's package as a path relative to its module root, such as "./" or
+-- "./cmd/server", for a go command run from that root.
+local function buffer_pkg()
+  local root = vim.fs.root(0, "go.mod") or vim.fn.getcwd()
+  local dir = vim.fs.relpath(root, vim.fn.expand "%:p:h") or "."
+  return "./" .. (dir == "." and "" or dir)
+end
+
 -- Returns a function that runs `go test` in go.nvim's float, from the module root.
 -- scope "file" runs the buffer's tests, or its whole package when it has none, such
 -- as a helpers file; "package" runs the buffer's package; "project" runs ./... .
 -- flags, such as "-v" or "-race", go right after `go test`.
 local function go_test(scope, flags)
   return function()
-    local root = vim.fs.root(0, "go.mod") or vim.fn.getcwd()
-    local dir = vim.fs.relpath(root, vim.fn.expand "%:p:h") or "."
-    local pkg = "./" .. (dir == "." and "" or dir)
+    local pkg = buffer_pkg()
     local cmd = "go test" .. (flags and " " .. flags or "")
     if scope == "project" then
       cmd = cmd .. " ./..."
@@ -167,21 +174,22 @@ M.go_keys = {
 
   -- language
   la = "<leader>la",
+  lf = "<leader>lf",
   li = "<leader>li",
+  ljc = "<leader>ljc",
+  ljj = "<leader>ljj",
+  ljs = "<leader>ljs",
   ln = "<leader>ln",
   lo = "<leader>lo",
+  lv = "<leader>lv",
   ly = "\\y",
 
   -- run
-  ra = "<leader>ra",
   rb = "<leader>rb",
-  rC = "<leader>rC",
   rc = "<leader>rc",
   rd = "<leader>rd",
   re = "<leader>re",
-  rf = "<leader>rf",
   rI = "<leader>rI",
-  rj = "<leader>rj",
   rL = "<leader>rL",
   rl = "<leader>rl",
   rr = "<leader>rr",
@@ -235,19 +243,45 @@ M.go = {
     ds = { "<cmd>GoDebug<cr>", "Start debugger" },
 
     la = { "<cmd>GoCodeAction<cr>", "Go: Code action" },
+    lf = { "<cmd>GoFmt<cr>", "Go: Format" },
     li = { "<cmd>GoImplements<cr>", "Go: Find implementations" },
+    ljc = { "<cmd>GoClearTag<cr>", "Go: Clear all struct tags" },
+    ljj = { "<cmd>GoAddTag<cr>", "Go: Add struct tags" },
+    ljs = { "<cmd>GoJson2Struct<cr>", "Go: Convert JSON to struct" },
     ln = { "<cmd>GoRename<cr>", "Go: Rename identifier under cursor" },
     lo = { "<cmd>GoPkgOutline<cr>", "Go: Outline" },
+    lv = {
+      function()
+        in_go_module "GoVet"
+      end,
+      "Go: Run go vet",
+    },
     ly = { "<cmd>GoToggleInlay<cr><cmd>redrawstatus<cr>", "Go: Toggle 'inlay hints'" },
 
-    md = { "<cmd>GoModDnld<cr>", "go mod download" },
+    -- go.nvim runs these go mod commands from nvim's cwd unless the buffer is go.mod
+    -- itself; GoModTidy goes through gopls, which finds the module on its own.
+    md = {
+      function()
+        in_go_module "GoModDnld"
+      end,
+      "go mod download",
+    },
     mi = { "<cmd>GoModInit<cr>", "go mod init" },
     mr = { "<cmd>Gomvp<cr>", "go mod rename" },
     mt = { "<cmd>GoModTidy<cr>", "go mod tidy" },
-    mv = { "<cmd>GoModVendor<cr>", "go mod vendor" },
-    mw = { "<cmd>GoModWhy<cr>", "go mod why" },
+    mv = {
+      function()
+        in_go_module "GoModVendor"
+      end,
+      "go mod vendor",
+    },
+    mw = {
+      function()
+        in_go_module "GoModWhy"
+      end,
+      "go mod why",
+    },
 
-    ra = { "<cmd>GoAddTag<cr>", "Add struct tags" },
     rb = {
       -- Runs in go.nvim's float, not GoBuild: GoBuild drops flags like -v, and its job
       -- runner reports any stderr as a failure, where `go build -v` lists packages. -v
@@ -258,16 +292,23 @@ M.go = {
       end,
       "Build all packages in module (verbose)",
     },
-    rC = { "<cmd>GoClearTag<cr>", "Clear all struct tags" },
     rc = { "<cmd>GoCmt<cr>", "Add comment" },
     rd = { "<cmd>GoDoc<cr>", "Show documentation for identifier" },
     re = { "<cmd>Goenum<cr>", "Generate Go enums" },
-    rf = { "<cmd>GoFmt<cr>", "Format" },
     rI = { "<cmd>GoImports<cr>", "Manage imports" },
-    rj = { "<cmd>GoJson2Struct<cr>", "Convert JSON to Go struct" },
     rL = { "<cmd>GoListImports<cr>", "List imports" },
     rl = { "<cmd>GoCodeLenAct<cr>", "Code lens" },
-    rr = { "<cmd>GoRun<cr>", "Run" },
+    rr = {
+      -- Not GoRun: it runs `go run .` from nvim's cwd, and its option parser reads
+      -- -race as its own -r option with value "ace", so go run never sees -race.
+      function()
+        local cmd = "go run -race " .. buffer_pkg()
+        in_go_module(function()
+          require("go.term").run { cmd = cmd, autoclose = false }
+        end)
+      end,
+      "Run buffer's package (race)",
+    },
     rR = {
       function()
         local full_path = vim.fn.expand "%:p"
@@ -280,9 +321,17 @@ M.go = {
         if input == nil or input == "" then
           return
         end
-        vim.cmd("GoRun " .. input)
+        -- input is relative to nvim's cwd; the command runs from the module root.
+        local abs = vim.fn.fnamemodify(input, ":p"):gsub("/$", "")
+        local root = vim.fs.root(abs, "go.mod") or vim.fn.getcwd()
+        local rel = vim.fs.relpath(root, abs) or abs
+        local target = vim.fn.isdirectory(abs) == 1 and "./" .. (rel == "." and "" or rel) or rel
+        local cmd = "go run -race " .. vim.fn.shellescape(target)
+        in_go_module(function()
+          require("go.term").run { cmd = cmd, autoclose = false }
+        end, abs)
       end,
-      "Run...",
+      "Run... (race)",
     },
 
     ta = { "<cmd>GoAddTest<cr>", "Add unit test for function" },
@@ -343,11 +392,28 @@ M.go = {
     ue = { "<cmd>GoEnv<cr>", "Load environment variables" },
     ug = { "<cmd>GoGet<cr>", "Get packages" },
     ui = { "<cmd>GoInstallBinaries<cr>", "Install binaries" },
-    ul = { "<cmd>GoLint<cr>", "Lint" },
+    -- GoLint, Govulncheck and GoVet check packages relative to nvim's cwd, so each runs
+    -- from the buffer's module root.
+    ul = {
+      function()
+        in_go_module "GoLint"
+      end,
+      "Lint",
+    },
     un = { "<cmd>GoNew<cr>", "New file from template" },
     uu = { "<cmd>GoUpdateBinaries<cr>", "Update binaries" },
-    uV = { "<cmd>Govulncheck<cr>", "Run vulnerability check" },
-    uv = { "<cmd>GoVet<cr>", "Run go vet for static analysis" },
+    uV = {
+      function()
+        in_go_module "GoVulnCheck"
+      end,
+      "Run vulnerability check",
+    },
+    uv = {
+      function()
+        in_go_module "GoVet"
+      end,
+      "Run go vet for static analysis",
+    },
   },
 }
 

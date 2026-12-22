@@ -121,6 +121,12 @@ Download from: <https://github.com/manaflow-ai/cmux>
 
 After stowing, cmux picks up `~/.config/cmux/cmux.json` on next launch.
 
+### Rex
+
+Docs: <https://www.superlogical.com/rex/docs>
+
+After stowing or making changes to `~/.config/rex/init.lua`, apply them with Reload Config in Rex or `rex config reload`.
+
 ### treehouse
 
 Pooled, reusable git worktrees so each agent session gets an isolated tree without re-cloning: <https://github.com/kunchenguid/treehouse>
@@ -289,6 +295,7 @@ stow k9s -t $HOME
 # Mac apps
 stow karabiner -t $HOME
 stow cmux -t $HOME
+stow rex -t $HOME
 
 stow markin -t $HOME
 ```

@@ -1,0 +1,50 @@
+-- Rex key bindings, layered so that Neovim, cmux and Rex do not compete for a key:
+--   plain ctrl, alt+arrows, alt+h/j/k/l   reach the program in the pane
+--   alt+1..9                              tabs
+--   alt+shift, ctrl+shift + h/j/k/l       focus and split panes
+--   cmd combinations                      windows, tabs and panes
+
+-- Application
+rex.bind("shift+cmd+r", "client.config.reload")
+rex.bind("cmd+0", "client.font.reset")
+rex.bind("cmd+n", "client.window.new")
+rex.bind("cmd+c", "pane.copy")
+rex.bind("cmd+v", "pane.paste")
+
+-- Tabs
+rex.bind("shift+cmd+h", "client.tab.previous")
+rex.bind("shift+cmd+l", "client.tab.next")
+rex.bind("alt+cmd+left", "client.tab.previous")
+rex.bind("alt+cmd+right", "client.tab.next")
+rex.bind("shift+cmd+,", "client.tab.move", { direction = "backward" })
+rex.bind("shift+cmd+.", "client.tab.move", { direction = "forward" })
+rex.bind("shift+cmd+left", "client.tab.move", { direction = "backward" })
+rex.bind("shift+cmd+right", "client.tab.move", { direction = "forward" })
+rex.bind("alt+1", "client.tab.goto", { index = 1 })
+rex.bind("alt+2", "client.tab.goto", { index = 2 })
+rex.bind("alt+3", "client.tab.goto", { index = 3 })
+rex.bind("alt+4", "client.tab.goto", { index = 4 })
+rex.bind("alt+5", "client.tab.goto", { index = 5 })
+rex.bind("alt+6", "client.tab.goto", { index = 6 })
+rex.bind("alt+7", "client.tab.goto", { index = 7 })
+rex.bind("alt+8", "client.tab.goto", { index = 8 })
+rex.bind("alt+9", "client.tab.goto", { index = 9 })
+
+-- Panes
+rex.bind("ctrl+shift+l", "pane.split", { direction = "right" })
+rex.bind("ctrl+shift+h", "pane.split", { direction = "left" })
+rex.bind("ctrl+shift+k", "pane.split", { direction = "up" })
+rex.bind("ctrl+shift+j", "pane.split", { direction = "down" })
+rex.bind("alt+shift+l", "pane.focus", { direction = "right" })
+rex.bind("alt+shift+h", "pane.focus", { direction = "left" })
+rex.bind("alt+shift+k", "pane.focus", { direction = "up" })
+rex.bind("alt+shift+j", "pane.focus", { direction = "down" })
+rex.bind("ctrl+cmd+left", "pane.focus", { direction = "left" })
+rex.bind("ctrl+cmd+right", "pane.focus", { direction = "right" })
+rex.bind("ctrl+cmd+up", "pane.focus", { direction = "up" })
+rex.bind("ctrl+cmd+down", "pane.focus", { direction = "down" })
+rex.bind("cmd+enter", "pane.zoom")
+
+-- Neovim maps Option+arrows to window focus, so the terminal must receive the real keys.
+rex.unbind("alt+left")
+rex.unbind("alt+right")

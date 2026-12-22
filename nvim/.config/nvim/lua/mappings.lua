@@ -19,6 +19,8 @@ map({ "n", "v" }, "\\a", toggles.autocomplete, { desc = "Toggle 'autocomplete'" 
 map({ "n", "v" }, "\\u", "<Cmd>DBUIToggle<CR>", { desc = "Toggle 'DB ui'" })
 map({ "n", "v" }, "\\q", toggles.loclist, { desc = "Toggle 'loclist'" })
 map({ "n", "v" }, "\\Q", toggles.quickfix, { desc = "Toggle 'quickfix'" })
+-- :restart saves the session, restarts Nvim, and restores it; same as ZR.
+map("n", "\\R", "<Cmd>restart<CR>", { desc = "Restart" })
 -- \S takes over spell from mini.basics' \s; \s opens the Ctrl-w window menu instead.
 -- remap = true so the keys reach mini.clue's <C-w> trigger.
 map("n", "\\S", "<Cmd>setlocal spell! spell?<CR>", { desc = "Toggle 'spell'" })

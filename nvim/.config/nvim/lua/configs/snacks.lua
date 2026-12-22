@@ -781,6 +781,21 @@ M.keys = {
     desc = "Resume",
   },
   {
+    "<leader>ss",
+    function()
+      require("utils.snippet_picker").open()
+    end,
+    desc = "Snippets",
+  },
+  {
+    "<D-s>",
+    function()
+      require("utils.snippet_picker").open()
+    end,
+    desc = "Snippets",
+    mode = { "n", "i" },
+  },
+  {
     "<leader>su",
     function()
       Snacks.picker.undo()

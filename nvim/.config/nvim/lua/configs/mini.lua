@@ -105,6 +105,7 @@ M.clue = {
 
     -- These are language dependent - adding here for namespacing
     -- Go
+    { mode = "n", keys = "<leader>lj", desc = "Struct tags/JSON..." },
     { mode = "n", keys = "<leader>d", desc = "-- Code debug..." },
     { mode = "n", keys = "<leader>m", desc = "-- Go mod..." },
     { mode = "n", keys = "<leader>r", desc = "-- Code run..." },
@@ -202,11 +203,40 @@ M.files = {
 
 local jump2d = require "mini.jump2d"
 
--- Two spots per line: its first and its last non-blank character. A one-character
--- line gets a single spot, since union() drops duplicates. Blank lines get one spot.
+-- Two spots per line between its first and last non-blank characters: the starts of
+-- the words nearest 1/3 and 2/3 of the way across. A word is a run of characters that
+-- are neither space nor punctuation, so `v1.value` holds two. Positions are bytes, so
+-- a line with tabs or multibyte text spreads by bytes, not by screen columns.
+local function thirds_spotter(line_num)
+  local line = vim.fn.getline(line_num)
+  local first, last = line:find "%S", line:find "%S%s*$"
+  if not first then
+    return {}
+  end
+  local starts = {}
+  for s in line:gmatch "()[^%s%p]+" do
+    table.insert(starts, s)
+  end
+  local res = {}
+  for _, frac in ipairs { 1 / 3, 2 / 3 } do
+    local target, best = first + (last - first) * frac, nil
+    for _, s in ipairs(starts) do
+      if not best or math.abs(s - target) < math.abs(best - target) then
+        best = s
+      end
+    end
+    table.insert(res, best)
+  end
+  return res
+end
+
+-- Up to four spots per line: its first and last non-blank characters, and the word
+-- starts nearest 1/3 and 2/3 across. union() drops duplicates, so a line of few
+-- words gets fewer spots, a one-character line gets one, and a blank line one.
 M.jump2d = {
   spotter = jump2d.gen_spotter.union(
     jump2d.gen_spotter.pattern("^%s*%S", "end"),
+    thirds_spotter,
     jump2d.gen_spotter.pattern("%S%s*$", "start")
   ),
   silent = true,

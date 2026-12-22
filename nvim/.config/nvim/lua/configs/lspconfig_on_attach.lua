@@ -82,7 +82,7 @@ M.on_attach = function(_, bufnr)
 
   -- Markdown
   local is_md = function()
-    return ft == "markdown" or ft == "md" or ft == "mdx"
+    return ft == "markdown"
   end
 
   if is_md() then

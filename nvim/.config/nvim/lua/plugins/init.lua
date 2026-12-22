@@ -520,7 +520,7 @@ return {
   {
     "HakonHarnes/img-clip.nvim",
     event = "BufEnter",
-    ft = { "markdown", "md", "mdx" },
+    ft = { "markdown" },
     cmd = "PasteImage",
     config = function()
       require("img-clip").setup {

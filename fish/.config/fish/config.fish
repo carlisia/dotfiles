@@ -97,6 +97,7 @@ function ga --wraps='git add'
 end
 alias gc="git commit -m"
 alias gac="git add . && git commit -m"
+alias gp="git push"
 function gu --wraps='git restore --staged'
     set -q argv[1]; or set argv .
     git restore --staged $argv

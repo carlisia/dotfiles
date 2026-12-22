@@ -56,7 +56,7 @@ servers["jsonls"] = {
 }
 
 servers["marksman"] = {
-  filetypes = { "markdown", "md", "mdx" },
+  filetypes = { "markdown" },
   capabilities = with_capabilities {
     workspace = {
       didChangeWatchedFiles = {
@@ -72,7 +72,7 @@ servers["marksman"] = {
   },
 }
 
-servers["taplo"] = {}
+servers["tombi"] = {}
 
 -- https://docs.basedpyright.com/latest/configuration/language-server-settings/
 servers["basedpyright"] = {

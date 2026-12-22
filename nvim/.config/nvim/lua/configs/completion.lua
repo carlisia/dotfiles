@@ -19,7 +19,34 @@ local function snippet_priority(e1, e2)
   return nil
 end
 
+-- Lists LuaSnip entries above those of every other source. Returns nil when both or
+-- neither are snippets, deferring to the next comparator.
+local function snippets_first(e1, e2)
+  local s1, s2 = e1.source.name == "luasnip", e2.source.name == "luasnip"
+  if s1 ~= s2 then
+    return s1
+  end
+  return nil
+end
+
+-- Puts a snippet's description in a code fence in the documentation popup. The popup is
+-- Markdown, which reads the [string] of map[string]int as a link and hides its brackets.
+-- cmp_luasnip writes a header, a --- rule, the description, then the code in a fence.
+local function fence_snippet_descriptions()
+  local source = require "cmp_luasnip"
+  local resolve = source.resolve
+  function source:resolve(item, callback)
+    resolve(self, item, function(resolved)
+      local doc = resolved.documentation
+      doc.value = doc.value:gsub("\n%-%-%-\n(.-)\n+```", "\n---\n```\n%1\n```\n\n```", 1)
+      callback(resolved)
+    end)
+  end
+end
+
 M.config = function()
+  fence_snippet_descriptions()
+
   -- nvim-cmp starts completion only when the cursor advances one column, so deleting
   -- characters neither opens the menu nor refreshes an open one, whose items were
   -- fetched for the longer word. Complete again whenever a change shortens the current
@@ -143,9 +170,11 @@ function M.disable_cmp()
 end
 
 M.cmp = {
-  completion = { completeopt = "menu,menuone" },
+  -- noselect opens the menu with nothing selected, so <CR> is a plain newline until
+  -- <Tab> or <C-n> picks an entry.
+  completion = { completeopt = "menu,menuone,noselect" },
 
-  -- Select the first item in sort order, not the one the language server flags.
+  -- Ignore the item the language server flags for preselection.
   preselect = cmp.PreselectMode.None,
 
   view = {
@@ -194,9 +223,12 @@ M.cmp = {
   sorting = {
     priority_weight = 2,
     comparators = {
+      -- Ranks above snippets_first because <C-y> accepts the top entry when none is
+      -- selected: a fully typed word such as err stays itself, not errif.
+      cmp.config.compare.exact,
+      snippets_first,
       snippet_priority,
       cmp.config.compare.offset,
-      cmp.config.compare.exact,
       cmp.config.compare.score,
       cmp.config.compare.locality,
       cmp.config.compare.kind,
@@ -208,6 +240,10 @@ M.cmp = {
   mapping = {
     ["<C-n>"] = cmp.mapping.select_next_item { behavior = cmp.SelectBehavior.Insert },
     ["<C-p>"] = cmp.mapping.select_prev_item { behavior = cmp.SelectBehavior.Insert },
+    ["<CR>"] = cmp.mapping.confirm {
+      behavior = cmp.ConfirmBehavior.Insert,
+      select = false,
+    },
     ["<C-y>"] = cmp.mapping(
       cmp.mapping.confirm {
         behavior = cmp.ConfirmBehavior.Insert,

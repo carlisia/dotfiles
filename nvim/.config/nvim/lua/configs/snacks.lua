@@ -31,6 +31,12 @@ if not vim.env.PUPPETEER_EXECUTABLE_PATH and vim.uv.fs_stat(chrome) then
   vim.env.PUPPETEER_EXECUTABLE_PATH = chrome
 end
 
+-- Rex draws images the way Ghostty does, but snacks.image does not know Rex by name and
+-- leaves images blank there; SNACKS_GHOSTTY makes it treat the terminal as Ghostty.
+if vim.env.TERM_PROGRAM == "rex" and not vim.env.SNACKS_GHOSTTY then
+  vim.env.SNACKS_GHOSTTY = "1"
+end
+
 -- snacks.image keeps a deleted buffer's inline renderer autocmds. :bdelete keeps the
 -- buffer number, so on reopen that renderer's BufWinEnter draws every image again beside
 -- the new renderer's, and each image shows twice. Drop the autocmds with the buffer.

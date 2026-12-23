@@ -127,6 +127,20 @@ Docs: <https://www.superlogical.com/rex/docs>
 
 After stowing or making changes to `~/.config/rex/init.lua`, apply them with Reload Config in Rex or `rex config reload`.
 
+`~/.config/rex/labels.lua` labels tabs `A - topic` and panes `A1 - topic`. It runs as a launch agent. Load it once after stowing:
+
+```bash
+launchctl bootstrap gui/(id -u) ~/Library/LaunchAgents/com.carlisia.rex-labels.plist
+```
+
+Restart it after changing the script; its log is `~/Library/Logs/rex-labels.log`:
+
+```bash
+launchctl kickstart -k gui/(id -u)/com.carlisia.rex-labels
+```
+
+Rename a tab or pane to pin its topic, and clear the name to go back to the automatic one. In a Claude Code pane, the `rex-topic.py` hook in claudefiles sets the topic from your latest prompt.
+
 ### treehouse
 
 Pooled, reusable git worktrees so each agent session gets an isolated tree without re-cloning: <https://github.com/kunchenguid/treehouse>

@@ -30,6 +30,32 @@ rex.bind("alt+7", "client.tab.goto", { index = 7 })
 rex.bind("alt+8", "client.tab.goto", { index = 8 })
 rex.bind("alt+9", "client.tab.goto", { index = 9 })
 
+-- cmd+j, then a letter, goes to the tab that labels.lua gave that letter.
+rex.action{
+  name = "goto_tab_letter",
+  title = "Go to Tab by Letter",
+  args = { letter = "string" },
+  run = function(ctx, args)
+    local letter = args.letter:upper()
+    local view, err = rex.session.view{}
+    if not view then error(err, 0) end
+    for _, window in ipairs(view.windows) do
+      if window.label:match("^(%u+) %- ") == letter then
+        -- By ID, because client.tab.goto counts positions and the Activity view has its own.
+        rex.client.queue("session.select", {
+          session_id = view.session_id,
+          window_id = window.window_id,
+        })
+        return
+      end
+    end
+    error("no tab " .. letter, 0)
+  end,
+}
+for letter in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
+  rex.bind("cmd+j>" .. letter, "goto_tab_letter", { letter = letter })
+end
+
 -- Panes
 rex.bind("ctrl+shift+l", "pane.split", { direction = "right" })
 rex.bind("ctrl+shift+h", "pane.split", { direction = "left" })
@@ -50,6 +76,7 @@ rex.bind("cmd+right", "pane.focus", { direction = "right" })
 rex.bind("cmd+up", "pane.focus", { direction = "up" })
 rex.bind("cmd+down", "pane.focus", { direction = "down" })
 rex.bind("cmd+enter", "pane.zoom")
+rex.bind("shift+cmd+f", "pane.new_floating")
 
 -- Neovim maps Option+arrows to window focus, so the terminal must receive the real keys.
 rex.unbind("alt+left")

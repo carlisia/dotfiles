@@ -81,3 +81,6 @@ rex.bind("shift+cmd+f", "pane.new_floating")
 -- Neovim maps Option+arrows to window focus, so the terminal must receive the real keys.
 rex.unbind("alt+left")
 rex.unbind("alt+right")
+
+-- Programs that come back after a Rex server restart, besides those Rex resumes by itself.
+rex.set("resume.trust.proj", { command = { "proj", "board" }, detect = true })

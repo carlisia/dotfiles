@@ -107,11 +107,11 @@ keybind = alt+shift+l=goto_split:right
 keybind = alt+shift+h=goto_split:left
 keybind = alt+shift+k=goto_split:top
 keybind = alt+shift+j=goto_split:bottom
-# cmd+opt+arrows moves between splits (cmd+ctrl in cmux).
-keybind = super+alt+arrow_left=goto_split:left
-keybind = super+alt+arrow_right=goto_split:right
-keybind = super+alt+arrow_up=goto_split:top
-keybind = super+alt+arrow_down=goto_split:bottom
+# cmd+arrows moves between splits, as in cmux and Rex.
+keybind = super+arrow_left=goto_split:left
+keybind = super+arrow_right=goto_split:right
+keybind = super+arrow_up=goto_split:top
+keybind = super+arrow_down=goto_split:bottom
 
 # The defaults map these to esc:b / esc:f, which Neovim reads as <M-b>/<M-f> (terminal
 # toggles there). Unbound, the terminal receives a real Option+arrow, and Neovim maps

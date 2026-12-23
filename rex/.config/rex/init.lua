@@ -39,10 +39,16 @@ rex.bind("alt+shift+l", "pane.focus", { direction = "right" })
 rex.bind("alt+shift+h", "pane.focus", { direction = "left" })
 rex.bind("alt+shift+k", "pane.focus", { direction = "up" })
 rex.bind("alt+shift+j", "pane.focus", { direction = "down" })
-rex.bind("ctrl+cmd+left", "pane.focus", { direction = "left" })
-rex.bind("ctrl+cmd+right", "pane.focus", { direction = "right" })
-rex.bind("ctrl+cmd+up", "pane.focus", { direction = "up" })
-rex.bind("ctrl+cmd+down", "pane.focus", { direction = "down" })
+-- Rex ships cmd+arrows as line start/end and prompt jumps; a bind only stacks on top of
+-- those, so clear them first.
+rex.unbind("cmd+left")
+rex.unbind("cmd+right")
+rex.unbind("cmd+up")
+rex.unbind("cmd+down")
+rex.bind("cmd+left", "pane.focus", { direction = "left" })
+rex.bind("cmd+right", "pane.focus", { direction = "right" })
+rex.bind("cmd+up", "pane.focus", { direction = "up" })
+rex.bind("cmd+down", "pane.focus", { direction = "down" })
 rex.bind("cmd+enter", "pane.zoom")
 
 -- Neovim maps Option+arrows to window focus, so the terminal must receive the real keys.

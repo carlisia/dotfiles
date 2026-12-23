@@ -42,10 +42,10 @@
       "focusHistoryLast": "cmd+ctrl+;",
       "selectSurfaceByNumber": "opt+1",
       "toggleSplitZoom": "cmd+return",
-      "focusLeft": "cmd+ctrl+left",
-      "focusRight": "cmd+ctrl+right",
-      "focusUp": "cmd+ctrl+up",
-      "focusDown": "cmd+ctrl+down"
+      "focusLeft": "cmd+left",
+      "focusRight": "cmd+right",
+      "focusUp": "cmd+up",
+      "focusDown": "cmd+down"
     },
     "showModifierHoldHints": false
   },

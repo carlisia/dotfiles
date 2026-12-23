@@ -18,23 +18,23 @@ Names in parentheses are the `cmux.json` shortcut keys. A cmux key marked _(cust
 
 ### cmux
 
-| Do this                                                              | Keys                                                                 |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Focus the pane left / right / up / down (`focusLeft` ...) _(custom)_ | `Cmd-Ctrl-Left` / `Cmd-Ctrl-Right` / `Cmd-Ctrl-Up` / `Cmd-Ctrl-Down` |
-| Focus pane N (`focusPaneByNumber`) _(custom)_                        | `Ctrl-1` ... `Ctrl-9`                                                |
-| Back to the last focused place (`focusHistoryLast`) _(custom)_       | `Cmd-Ctrl-;`                                                         |
-| Back / forward through focus history                                 | `Cmd-[` / `Cmd-]`                                                    |
-| Focus the right sidebar                                              | `Cmd-Shift-e`                                                        |
+| Do this                                                              | Keys                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------ |
+| Focus the pane left / right / up / down (`focusLeft` ...) _(custom)_ | `Cmd-Left` / `Cmd-Right` / `Cmd-Up` / `Cmd-Down` |
+| Focus pane N (`focusPaneByNumber`) _(custom)_                        | `Ctrl-1` ... `Ctrl-9`                            |
+| Back to the last focused place (`focusHistoryLast`) _(custom)_       | `Cmd-Ctrl-;`                                     |
+| Back / forward through focus history                                 | `Cmd-[` / `Cmd-]`                                |
+| Focus the right sidebar                                              | `Cmd-Shift-e`                                    |
 
 ### Rex
 
-| Do this                                                | Keys                                                                 |
-| ------------------------------------------------------ | -------------------------------------------------------------------- |
-| Focus the pane left / right / up / down _(custom)_     | `Cmd-Ctrl-Left` / `Cmd-Ctrl-Right` / `Cmd-Ctrl-Up` / `Cmd-Ctrl-Down` |
-| Focus the pane left / below / above / right _(custom)_ | `Opt-Shift-h` / `Opt-Shift-j` / `Opt-Shift-k` / `Opt-Shift-l`        |
-| Focus the pane above / below                           | `Cmd-Opt-Up` / `Cmd-Opt-Down`                                        |
-| Next / previous pane                                   | `Cmd-]` / `Cmd-[`                                                    |
-| Back / forward through visited places                  | `Cmd-Opt-[` / `Cmd-Opt-]`                                            |
+| Do this                                                | Keys                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------- |
+| Focus the pane left / right / up / down _(custom)_     | `Cmd-Left` / `Cmd-Right` / `Cmd-Up` / `Cmd-Down`              |
+| Focus the pane left / below / above / right _(custom)_ | `Opt-Shift-h` / `Opt-Shift-j` / `Opt-Shift-k` / `Opt-Shift-l` |
+| Focus the pane above / below                           | `Cmd-Opt-Up` / `Cmd-Opt-Down`                                 |
+| Next / previous pane                                   | `Cmd-]` / `Cmd-[`                                             |
+| Back / forward through visited places                  | `Cmd-Opt-[` / `Cmd-Opt-]`                                     |
 
 Rex passes `Opt-Left` / `Opt-Right` to the program in the pane _(custom)_, so they reach Nvim's window focus.
 
@@ -136,9 +136,8 @@ Inside mini.files:
 
 cmux handles its own shortcuts before the terminal sees the key, so these Ghostty binds in `ghostty/.config/ghostty/config` never fire inside cmux:
 
-- `Cmd-Opt-Left` / `Cmd-Opt-Right` (`goto_split`, taken by surface next / previous)
+- `Cmd-Left` / `Cmd-Right` / `Cmd-Up` / `Cmd-Down` (`goto_split`, taken by pane focus)
 - `Opt-1` ... `Opt-9` (`goto_tab`, taken by surface N)
-- `Cmd-Ctrl-Left` / `Cmd-Ctrl-Right` (tab next / previous, taken by pane focus)
 - `Cmd-t`
 - `Cmd-Shift-h`
 - `Cmd-Shift-l`
@@ -191,7 +190,6 @@ cmux handles its own shortcuts before the terminal sees the key, so these Ghostt
 | Tab filter                         | `Cmd-Opt-f`                       |
 | Command palette                    | `Cmd-Shift-p`                     |
 | Find / next / previous             | `Cmd-f` / `Cmd-g` / `Cmd-Shift-g` |
-| Previous / next shell prompt       | `Cmd-Up` / `Cmd-Down`             |
 | Top / bottom of the scrollback     | `Cmd-Home` / `Cmd-End`            |
 | Copy mode                          | `Cmd-Shift-c`                     |
 | Reload the config _(custom)_       | `Cmd-Shift-r`                     |

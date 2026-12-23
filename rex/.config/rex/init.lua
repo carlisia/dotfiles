@@ -78,6 +78,26 @@ rex.bind("cmd+down", "pane.focus", { direction = "down" })
 rex.bind("cmd+enter", "pane.zoom")
 rex.bind("shift+cmd+f", "pane.new_floating")
 
+-- The project board floats over the current tab. The key hides it, and brings it back as it
+-- was.
+rex.action{
+  name = "proj_board",
+  title = "Show or Hide the Project Board",
+  run = function(ctx)
+    -- The server's own PATH has neither proj nor the rex command that proj runs.
+    local home = os.getenv("HOME")
+    local server = home .. "/Library/Application Support/com.superlogical.rex/RexServer"
+    local path = server .. "/Versions/Current/Rex Server.app/Contents/MacOS:" .. os.getenv("PATH")
+    local r, err = rex.exec(
+      { home .. "/code/bin/proj", "board", "--float" },
+      { env = { PATH = path, REX_BLOCK = ctx.block_id } }
+    )
+    if not r then error(err, 0) end
+    if r.code ~= 0 then error(r.stderr, 0) end
+  end,
+}
+rex.bind("cmd+b", "proj_board")
+
 -- Neovim maps Option+arrows to window focus, so the terminal must receive the real keys.
 rex.unbind("alt+left")
 rex.unbind("alt+right")

@@ -9,8 +9,8 @@ set -gx SHELL /opt/homebrew/bin/fish
 ulimit -n 2560 # 10x default - more file descriptors for heavy tooling
 # XDG
 set -gx XDG_CONFIG_HOME $HOME/.config
-# CDPATH
-set -gx CDPATH $XDG_CONFIG_HOME # magic!
+# CDPATH, for fish alone: exported, it breaks `cd folder` in every sh script
+set -gu CDPATH $XDG_CONFIG_HOME # magic!
 
 # Editor
 set -gx EDITOR nvim

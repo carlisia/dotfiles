@@ -682,7 +682,7 @@ M.keys = {
   {
     "<leader>go",
     function()
-      Snacks.gitbrowse()
+      require("utils.git_online").open()
     end,
     desc = "Git open online",
     mode = { "n", "v" },

@@ -42,3 +42,14 @@ keybinding:
     # Ignoring whitespace blanks the diff of a re-indented file, and lazygit remembers it for
     # every later session. Its default key, Ctrl-w, is Neovim's window key.
     toggleWhitespaceInDiffView: <f3>
+customCommands:
+  # A picked side is staged at once, and lazygit's undo does not reach it. Only a file whose
+  # conflict was resolved in this merge or rebase qualifies, so other edits are safe.
+  - key: B
+    context: files
+    description: Bring back a resolved conflict
+    prompts:
+      - type: confirm
+        title: Bring the conflict back
+        body: Undo how {{.SelectedFile.Name}} was resolved?
+    command: git ls-files --resolve-undo -- {{.SelectedFile.Name | quote}} | grep -q . && git checkout --merge -- {{.SelectedFile.Name | quote}}

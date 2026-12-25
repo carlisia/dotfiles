@@ -1,8 +1,15 @@
 [push]
 	default = simple
 	autoSetupRemote = true
+	# A forced push is refused when the remote has commits this branch never contained.
+	# --force-with-lease alone lets it through after any fetch, and lazygit fetches by itself.
+	useForceIfIncludes = true
 [pull]
-  ff = only
+	# When both sides have commits, put the local ones on top, and keep local merges as merges.
+	rebase = merges
+[rebase]
+	# Uncommitted edits are set aside for a rebase and put back after it.
+	autoStash = true
 
 [user]
 	name = Carlisia Campos

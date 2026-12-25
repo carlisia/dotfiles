@@ -244,8 +244,11 @@ return {
     cmd = {
       "Neogit",
     },
+    keys = { { "<leader>gn", "<Cmd>Neogit<CR>", desc = "Neogit" } },
     config = function()
-      require("neogit").setup()
+      -- A rejected push means the remote has other commits, so the answer is to pull. The push
+      -- menu still has a force switch.
+      require("neogit").setup { prompt_force_push = false }
     end,
   },
   {

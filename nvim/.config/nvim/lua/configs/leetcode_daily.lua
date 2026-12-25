@@ -63,11 +63,16 @@ function M.open()
     return
   end
   spinner = require("leetcode.logger.spinner"):start "Loading today's question"
-  require("leetcode.api.problems").question_of_today(function(today, err)
+  local opening = require "configs.leetcode_open"
+  -- One request brings the question itself, so opening it needs no second one.
+  local query = "query { todayRecord: activeDailyCodingChallengeQuestion { question " .. opening.fields() .. " } }"
+  opening.ask(query, nil, function(data, err)
     finish(function()
       if err then
         return nil, err.msg
       end
+      local today = data.todayRecord.question
+      opening.keep(today)
       local problem = find(today.title_slug)
       if problem then
         return open(problem)

@@ -93,6 +93,22 @@ T.run {
     end,
   },
   {
+    "the menu is back on its first page once a problem is open",
+    function()
+      require("leetcode.config").setup()
+      local cmd, auth = require "leetcode.command", require("leetcode.config").auth
+      local set, signed_in, page = cmd.set_menu_page, auth.is_signed_in, nil
+      cmd.set_menu_page = function(name)
+        page = name
+      end
+      auth.is_signed_in = true
+      local ok, why = pcall(open, "14")
+      cmd.set_menu_page, auth.is_signed_in = set, signed_in
+      assert(ok, why)
+      assert(page == "menu", tostring(page))
+    end,
+  },
+  {
     "a new Go file stands alone and defines the types of its snippet",
     function()
       local _, file = open "4"
@@ -263,11 +279,12 @@ T.run {
       require("leetcode.utils").exec_hooks "enter"
       local config, api = require "leetcode.config", require "leetcode.api.problems"
       local list, Question = require "leetcode.cache.problemlist", require "leetcode-ui.question"
-      local signed_in, today, all, mount = config.auth.is_signed_in, api.question_of_today, api.all, Question.mount
+      local opening = require "configs.leetcode_open"
+      local signed_in, ask, all, mount = config.auth.is_signed_in, opening.ask, api.all, Question.mount
       config.auth.is_signed_in = true
       list.write { data = {} }
       local opened, answer, asked = {}, nil, 0
-      api.question_of_today = function(cb)
+      opening.ask = function(_, _, cb)
         asked, answer = asked + 1, cb
       end
       api.all = function(cb)
@@ -280,7 +297,7 @@ T.run {
       vim.cmd "Leet daily"
       T.wait(200)
       local loading = T.said "Loading today's question"
-      answer { title_slug = "new-one" }
+      answer { todayRecord = { question = { title_slug = "new-one" } } }
       T.wait(1000, function()
         return T.said "Today's question: 9999. New One"
       end)
@@ -291,10 +308,36 @@ T.run {
       T.wait(1000, function()
         return T.said "no network"
       end)
-      config.auth.is_signed_in, api.question_of_today, api.all, Question.mount = signed_in, today, all, mount
+      config.auth.is_signed_in, opening.ask, api.all, Question.mount = signed_in, ask, all, mount
       assert(loading and T.said "Today's question: 9999. New One", table.concat(T.notes, "\n"))
       assert(vim.deep_equal(opened, { "new-one" }) and asked == 2 and again, vim.inspect { opened, asked, again })
       assert(T.said "no network", table.concat(T.notes, "\n"))
+    end,
+  },
+  {
+    "a random problem is one left to solve that the account may open",
+    function()
+      require("leetcode.config").setup()
+      require("leetcode.utils").exec_hooks "enter"
+      local function problem(slug, status, difficulty, paid)
+        return { title_slug = slug, status = status, difficulty = difficulty, paid_only = paid }
+      end
+      local all = {
+        problem("done", "ac", "Easy", false),
+        problem("paid", "todo", "Easy", true),
+        problem("new", "todo", "Easy", false),
+        problem("begun", "notac", "Hard", false),
+      }
+      local function drawn(opts)
+        return vim.tbl_map(function(p)
+          return p.title_slug
+        end, require("configs.leetcode_random").candidates(all, opts))
+      end
+      assert(vim.deep_equal(drawn {}, { "new", "begun" }), vim.inspect(drawn {}))
+      assert(vim.deep_equal(drawn { difficulty = { "hard" } }, { "begun" }))
+      assert(vim.deep_equal(drawn { status = { "ac" } }, { "done" }))
+      local cmd = require "leetcode.command"
+      assert(cmd.commands.random[1] == require("configs.leetcode_random").open, "the command draws as before")
     end,
   },
   {
@@ -372,6 +415,53 @@ T.run {
     end,
   },
   {
+    "a problem downloads without blocking, the last one chosen opens, and the next time needs no request",
+    function()
+      require("leetcode.config").setup()
+      require("leetcode.utils").exec_hooks "enter"
+      local Question, api = require "leetcode-ui.question", require "leetcode.api.utils"
+      local query, handle_mount = api.query, Question.handle_mount
+      local asked, opened = {}, {}
+      api.query = function(_, variables, opts)
+        asked[#asked + 1] = { slug = variables.titleSlug, answer = opts.callback }
+      end
+      Question.handle_mount = function(self)
+        opened[#opened + 1] = self.q.title_slug
+      end
+      local function mount(slug)
+        Question({ title_slug = slug, title = slug, frontend_id = "7" }):mount()
+      end
+      local function answer(n)
+        local snippets = { { lang_slug = "golang", code = tree } }
+        local question = { title_slug = asked[n].slug, content = "<p>x</p>", meta_data = "{}", stats = "{}" }
+        question.code_snippets = snippets
+        asked[n].answer { data = { question = question } }
+      end
+      local ok, why = pcall(function()
+        mount "first"
+        mount "first"
+        assert(#asked == 1 and #opened == 0, "asked " .. #asked .. ", opened " .. #opened)
+        mount "second"
+        answer(1)
+        answer(2)
+        assert(vim.deep_equal(opened, { "second" }), vim.inspect(opened))
+        mount "first"
+        T.wait(1000, function()
+          return #opened == 2
+        end)
+        assert(opened[2] == "first" and #asked == 2, vim.inspect { opened, #asked })
+        mount "third"
+        asked[3].answer(nil, { msg = "Can't reach leetcode.com." })
+        T.wait(1000, function()
+          return T.said "third not opened: Can't reach leetcode.com."
+        end)
+        assert(T.said "third not opened: Can't reach leetcode.com.", table.concat(T.notes, "\n"))
+      end)
+      api.query, Question.handle_mount = query, handle_mount
+      assert(ok, why)
+    end,
+  },
+  {
     "a progress notice is one window from its first repeat, and an expired cookie names the way out",
     function()
       require("leetcode.config").setup()
@@ -405,6 +495,48 @@ T.run {
       end
       assert(score "217. Contains Duplicate  contains-duplicate" < score "2170. A  a")
       assert(score "15. 3Sum  3sum" == -1)
+    end,
+  },
+  {
+    "words typed in the problem list keep the problems they describe",
+    function()
+      local sorter = require("telescope.config").values.generic_sorter {}
+      local function kept(prompt, line)
+        return sorter:scoring_function(prompt, line, {}, function() end, function() end) ~= -1
+      end
+      local sum = "1. Two Sum  two-sum\teasy todo"
+      assert(kept("easy todo", sum) and kept("two easy", sum) and kept("1.", sum))
+      assert(not kept("hard", sum) and not kept("easy solved", sum) and not kept("easy three", sum))
+      assert(kept("todo list", "1166. Design a Todo List  x\tmedium solved"))
+    end,
+  },
+  {
+    "Enter in a picker waits for the result of what was typed",
+    function()
+      local items = {}
+      for i = 1, 3000 do
+        items[i] = i .. ". problem"
+      end
+      local chosen
+      require("telescope.pickers")
+        .new({}, {
+          finder = require("telescope.finders").new_table { results = items },
+          sorter = require("telescope.config").values.generic_sorter {},
+          attach_mappings = function(buf)
+            local actions = require "telescope.actions"
+            actions.select_default:replace(function()
+              chosen = require("telescope.actions.state").get_selected_entry()
+              actions.close(buf)
+            end)
+            return true
+          end,
+        })
+        :find()
+      local picker = require("telescope.actions.state").get_current_picker(vim.api.nvim_get_current_buf())
+      picker:reset_prompt "2170"
+      vim.fn.maparg("<CR>", "i", false, true).callback()
+      T.keys "<Esc>"
+      assert(chosen and chosen[1] == "2170. problem", vim.inspect(chosen))
     end,
   },
   {

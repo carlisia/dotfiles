@@ -412,14 +412,18 @@ return {
       require("configs.leetcode_signin").setup { browser = "edge" }
       require("configs.leetcode_resume").setup()
       require("configs.leetcode_autosave").setup()
+      require("configs.leetcode_list").setup()
       require("configs.leetcode_go_header").setup()
       require("configs.leetcode_editor").setup()
       require("configs.leetcode_console").setup()
+      require("configs.leetcode_menu").setup()
       require("configs.leetcode_offline").setup()
       require("configs.leetcode_spinner").setup()
       require("configs.leetcode_info").setup()
+      require("configs.leetcode_open").setup()
       require("configs.leetcode_daily").setup()
       require("configs.leetcode_last_submission").setup()
+      require("configs.leetcode_random").setup()
     end,
   },
   --- Tools

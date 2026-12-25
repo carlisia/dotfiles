@@ -61,23 +61,26 @@ vim.api.nvim_create_autocmd("User", {
         return
       end
 
-      -- Generate random ID
+      -- Random bytes from the system: math.random repeats its sequence in editors that
+      -- start in the same second, and two notes with one id make their links ambiguous.
       local charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-      local id = ""
-      for _ = 1, 8 do
-        local rand = math.random(#charset)
-        id = id .. charset:sub(rand, rand)
-      end
+      local id = assert(vim.uv.random(8)):gsub(".", function(byte)
+        local n = byte:byte() % #charset + 1
+        return charset:sub(n, n)
+      end)
       local full_id = "nvm-" .. id
 
       -- Make sure inbox directory exists
       vim.fn.mkdir(inbox_dir, "p")
 
-      -- Write frontmatter and title
+      -- Write frontmatter and title. The aliases are a list, as obsidian.nvim writes them:
+      -- its rename rewrites a header on disk line for line, so one that grows would
+      -- overwrite the first lines of the text.
       local lines = {
         "---",
         "id: " .. full_id,
-        "aliases: " .. title,
+        "aliases:",
+        '  - "' .. title:gsub('[\\"]', "\\%0") .. '"',
         "tags: []",
         "---",
         "",
@@ -88,6 +91,7 @@ vim.api.nvim_create_autocmd("User", {
 
       vim.notify("New note created: " .. filename, vim.log.levels.INFO)
       vim.cmd.edit(vim.fn.fnameescape(path))
+      vim.cmd "normal! G" -- to the empty line under the title
     end, { nargs = "*" })
   end,
 })

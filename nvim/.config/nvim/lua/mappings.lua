@@ -19,8 +19,14 @@ map({ "n", "v" }, "\\a", toggles.autocomplete, { desc = "Toggle 'autocomplete'" 
 map({ "n", "v" }, "\\u", "<Cmd>DBUIToggle<CR>", { desc = "Toggle 'DB ui'" })
 map({ "n", "v" }, "\\q", toggles.loclist, { desc = "Toggle 'loclist'" })
 map({ "n", "v" }, "\\Q", toggles.quickfix, { desc = "Toggle 'quickfix'" })
--- :restart saves the session, restarts Nvim, and restores it; same as ZR.
-map("n", "\\R", "<Cmd>restart<CR>", { desc = "Restart" })
+-- :restart saves the session, restarts Nvim, and restores it. It stops at unsaved text, and
+-- its error does not reach the screen, so it is shown as a notification.
+map("n", "\\R", function()
+  local ok, err = pcall(vim.cmd.restart)
+  if not ok then
+    vim.notify("Not restarted. " .. tostring(err):gsub("^.-(E%d+:)", "%1"), vim.log.levels.WARN)
+  end
+end, { desc = "Restart" })
 -- \S takes over spell from mini.basics' \s; \s opens the Ctrl-w window menu instead.
 -- remap = true so the keys reach mini.clue's <C-w> trigger.
 map("n", "\\S", "<Cmd>setlocal spell! spell?<CR>", { desc = "Toggle 'spell'" })
@@ -31,6 +37,16 @@ unmap("n", "gcc")
 
 map({ "n", "v" }, "<Tab>", "za", { desc = "Toggle fold" })
 map({ "n", "v" }, "U", "<C-r>", { desc = "Redo" })
+
+---- vault keys that need no open note, so they work in any buffer and on the dashboard
+local vault_keys = require "utils.lsp_bindings_markdown"
+for key, entry in pairs(vault_keys.notes_dashboards) do
+  map("n", "<leader>" .. key, entry[1], { desc = entry[2] })
+end
+for _, key in ipairs { "on", "odt", "odd", "odm", "ody", "og", "os", "otn" } do
+  local entry = vault_keys.obsidian_workflows[key]
+  map("n", "<leader>" .. key, entry[1], { desc = entry[2] })
+end
 
 ---- nvchad theme switcher
 map("n", "<leader>v", function()

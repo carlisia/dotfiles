@@ -5,8 +5,16 @@ M.vim = {
   { "K", "vim.lsp.buf.hover", "Hover" },
   { "<leader>ln", "require('nvchad.lsp.renamer')", "Rename identifier under cursor" },
   { "<leader>lg", "vim.lsp.buf.signature_help", "Signature" },
-  { "]d", "vim.diagnostic.goto_next", "Next diagnostic" },
-  { "[d", "vim.diagnostic.goto_prev", "Prev diagnostic" },
+  {
+    "]d",
+    "function() vim.diagnostic.jump { count = 1, on_jump = function() vim.diagnostic.open_float() end } end",
+    "Next diagnostic",
+  },
+  {
+    "[d",
+    "function() vim.diagnostic.jump { count = -1, on_jump = function() vim.diagnostic.open_float() end } end",
+    "Prev diagnostic",
+  },
 }
 
 M.lsp_keys = {
@@ -237,7 +245,7 @@ M.go = {
     dc = { "<cmd>GoDbgContinue<cr>", "Continue debugger session" },
     de = { "<cmd>GoDbgStop<cr>", "End debugger session" },
     df = { "<cmd>GoDbgConfig<cr>", "Open debugger config" },
-    dj = { "<cmd>GoCreateunch<cr>", "Create launch.json config" },
+    dj = { "<cmd>GoCreateLaunch<cr>", "Create launch.json config" },
     dk = { "<cmd>GoDbgKeys<cr>", "Key mappings" },
     dl = { "<cmd>GoBreakLoad<cr>", "Load saved breakpoints" },
     ds = { "<cmd>GoDebug<cr>", "Start debugger" },
@@ -294,7 +302,7 @@ M.go = {
     },
     rc = { "<cmd>GoCmt<cr>", "Add comment" },
     rd = { "<cmd>GoDoc<cr>", "Show documentation for identifier" },
-    re = { "<cmd>Goenum<cr>", "Generate Go enums" },
+    re = { "<cmd>GoEnum<cr>", "Generate Go enums" },
     rI = { "<cmd>GoImports<cr>", "Manage imports" },
     rL = { "<cmd>GoListImports<cr>", "List imports" },
     rl = { "<cmd>GoCodeLenAct<cr>", "Code lens" },

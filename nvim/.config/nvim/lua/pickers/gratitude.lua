@@ -36,6 +36,7 @@ return function()
             text = trimmed,
             log = trimmed,
             path = path,
+            file = path, -- what the preview shows
             name = name,
             modified = mtime,
           })
@@ -50,6 +51,7 @@ return function()
   end)
 
   return Snacks.picker {
+    filter = { cwd = false }, -- the vault is seldom the working folder
     items = gratitude_logs,
     title = "🌼 Gratitude Logs",
     format = function(item)

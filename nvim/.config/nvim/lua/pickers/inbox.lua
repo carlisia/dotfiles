@@ -39,6 +39,7 @@ return function()
       text = label,
       name = name,
       path = path,
+      file = path, -- what the preview shows
       created = ctime,
     })
 
@@ -54,6 +55,7 @@ return function()
 
   -- Use Snacks picker with formatted label
   return Snacks.picker {
+    filter = { cwd = false }, -- the vault is seldom the working folder
     title = "📥 Inbox Notes Review",
     items = items,
     format = function(item)

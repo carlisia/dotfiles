@@ -98,4 +98,49 @@ T.run {
       assert(ids[1]:find "nvm%-%w%w%w%w%w%w%w%w" and ids[1] ~= ids[2], vim.inspect(ids))
     end,
   },
+  {
+    "a link made from a selection leads to a note that exists",
+    function()
+      open "Garden"
+      T.wait(5000, function()
+        return vim.fn.maparg("<leader>oln", "x", false, true).callback ~= nil
+      end)
+      vim.api.nvim_buf_set_lines(0, -1, -1, false, { "order é seeds" })
+      T.keys "G0wv$h<leader>oln"
+      local id = vim.api.nvim_get_current_line():match "^order %[%[(nvm%-%w+)|é seeds%]%]$"
+      assert(id, vim.api.nvim_get_current_line())
+      assert((T.read(inbox .. id .. ".md") or ""):find("é seeds", 1, true), "the note is missing")
+    end,
+  },
+  {
+    "a new note opens under its title and keeps its text through a rename",
+    function()
+      open "Fix teh fence"
+      assert(vim.api.nvim_get_current_line() == "" and vim.fn.getline(vim.fn.line "." - 1) == "# Fix teh fence")
+      T.wait(5000, function()
+        return #vim.lsp.get_clients { bufnr = 0, name = "obsidian-ls" } > 0
+      end)
+      vim.lsp.buf.rename "Fix the fence"
+      T.wait(5000, function()
+        return T.read(inbox .. "Fix the fence.md") ~= nil
+      end)
+      local text = T.read(inbox .. "Fix the fence.md") or "not renamed"
+      assert(text:find("# Fix teh fence", 1, true), text)
+    end,
+  },
+  {
+    "the ids of created notes differ even when math.random repeats",
+    function()
+      local random = math.random
+      math.random = function() -- luacheck: ignore 122
+        return 1
+      end
+      local ids = {}
+      for i = 1, 2 do
+        ids[i] = (T.read(inbox .. open("Id " .. i)) or ""):match "id: (%S+)"
+      end
+      math.random = random -- luacheck: ignore 122
+      assert(ids[1] and ids[2] and ids[1] ~= ids[2], vim.inspect(ids))
+    end,
+  },
 }

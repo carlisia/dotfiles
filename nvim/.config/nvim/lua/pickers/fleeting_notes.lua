@@ -36,6 +36,7 @@ return function()
           text = match,
           note = match,
           path = path,
+          file = path, -- what the preview shows
           name = name,
           modified = mtime,
         })
@@ -53,6 +54,7 @@ return function()
   local items = vim.list_slice(fleeting_notes, 1, 10)
 
   return Snacks.picker {
+    filter = { cwd = false }, -- the vault is seldom the working folder
     title = "🌀 Recent Fleeting Notes",
     items = items,
     format = function(item)

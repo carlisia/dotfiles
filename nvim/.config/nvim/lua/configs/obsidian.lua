@@ -29,6 +29,9 @@ M.opts = {
     template = "+ Daily Note",
   },
 
+  -- The states <leader>ox steps through. The default has three more between open and done.
+  checkbox = { order = { " ", "x" } },
+
   completion = {
     -- Trigger completion at 2 chars.
     min_chars = 2,

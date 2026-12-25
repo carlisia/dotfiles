@@ -184,7 +184,8 @@ M.cmp = {
   -- Control completion activation
   enabled = M.disable_cmp,
 
-  sources = cmp.config.sources {
+  -- The second group is asked only when the first has nothing.
+  sources = cmp.config.sources({
     {
       name = "nvim_lsp",
       group_index = 1,
@@ -217,8 +218,9 @@ M.cmp = {
     },
     { name = "path", keyword_length = 3, group_index = 2 },
     { name = "render-markdown" },
-  },
-  { name = "buffer", keyword_length = 4 },
+  }, {
+    { name = "buffer", keyword_length = 4 },
+  }),
 
   sorting = {
     priority_weight = 2,

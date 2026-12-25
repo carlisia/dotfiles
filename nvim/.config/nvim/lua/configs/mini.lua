@@ -115,6 +115,9 @@ M.clue = {
     -- Images/markdown
     { mode = "n", keys = "<leader>o", desc = "-- Obsidian..." },
     { mode = "n", keys = "<leader>oa", desc = "Actions..." },
+    { mode = "x", keys = "<leader>o", desc = "-- Obsidian..." },
+    { mode = "x", keys = "<leader>oa", desc = "Actions..." },
+    { mode = "x", keys = "<leader>ol", desc = "Links..." },
     { mode = "n", keys = "<leader>od", desc = "Dailies..." },
     { mode = "n", keys = "<leader>ol", desc = "Links..." },
     { mode = "n", keys = "<leader>ot", desc = "Templates..." },

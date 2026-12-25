@@ -90,7 +90,7 @@ M.on_attach = function(_, bufnr)
     local ob_k = md_keys.obsidian_workflows
     for key, value in pairs(ob_k) do
       local command, description = value[1], value[2]
-      map("n", "<leader>" .. key, command, silent_bufnr(description))
+      map(value.mode or "n", "<leader>" .. key, command, silent_bufnr(description))
     end
 
     -- image related

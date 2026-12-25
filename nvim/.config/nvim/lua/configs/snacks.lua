@@ -388,11 +388,12 @@ M.opts = {
         keys = {
           -- To close the picker on ESC instead of going to normal mode:
           ["<Esc>"] = { "close", mode = { "n", "i" } },
-          -- To scrolling like in the LazyGit preview:
-          ["J"] = { "preview_scroll_down", mode = { "i", "n" } },
-          ["K"] = { "preview_scroll_up", mode = { "i", "n" } },
-          ["H"] = { "preview_scroll_left", mode = { "i", "n" } },
-          ["L"] = { "preview_scroll_right", mode = { "i", "n" } },
+          -- Scroll the preview with Shift and an arrow: a letter here, such as J, could not
+          -- be typed into the search.
+          ["<S-Down>"] = { "preview_scroll_down", mode = { "i", "n" } },
+          ["<S-Up>"] = { "preview_scroll_up", mode = { "i", "n" } },
+          ["<S-Left>"] = { "preview_scroll_left", mode = { "i", "n" } },
+          ["<S-Right>"] = { "preview_scroll_right", mode = { "i", "n" } },
 
           ["<c-h>"] = { "edit_split", mode = { "i", "n" } },
         },
@@ -449,8 +450,12 @@ M.keys = {
   {
     "<leader>po",
     function()
-      local file = os.getenv "HOME"
-        .. "/Library/Mobile Documents/iCloud~md~obsidian/Documents/second_brain/Flows/TODO.md"
+      local file = vault_main .. "/Flows/TODO.md"
+      -- The pad saves on close, and that save fails when the folder is missing.
+      if vault_main == "" or vim.fn.isdirectory(vim.fs.dirname(file)) == 0 then
+        vim.notify("No TODO pad: its folder is missing: " .. vim.fs.dirname(file), vim.log.levels.ERROR)
+        return
+      end
       Snacks.scratch { icon = " ", name = "Todo", ft = "markdown", file = file }
     end,
     desc = "Open TODO pad",

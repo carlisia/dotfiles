@@ -37,4 +37,36 @@ T.run {
       end
     end,
   },
+  {
+    "every Obsidian key names a subcommand that exists",
+    function()
+      local commands = vim.fn.stdpath "data" .. "/lazy/obsidian.nvim/lua/obsidian/commands/"
+      for key, entry in pairs(require("utils.lsp_bindings_markdown").obsidian_workflows) do
+        local name = type(entry[1]) == "string" and entry[1]:match "Obsidian (%S-)[%s<]"
+        assert(not name or vim.uv.fs_stat(commands .. name .. ".lua"), ("%s runs %s"):format(key, entry[1]))
+      end
+    end,
+  },
+  {
+    "the note keys work in a buffer that is no note",
+    function()
+      vim.cmd.enew()
+      for _, key in ipairs { "on", "odt", "os", "wi" } do
+        assert(
+          vim.fn.maparg("<leader>" .. key, "n") ~= "" or vim.fn.maparg("<leader>" .. key, "n", false, true).callback,
+          key
+        )
+      end
+    end,
+  },
+  {
+    "the quickfix toggle keeps a search's results",
+    function()
+      vim.fn.setqflist({}, " ", { title = "grep", items = { { text = "found" } } })
+      T.keys "\\Q"
+      T.wait(200)
+      assert(vim.fn.getqflist({ title = 0 }).title == "grep", vim.fn.getqflist({ title = 0 }).title)
+      assert(vim.bo.buftype == "quickfix", "the list is not open")
+    end,
+  },
 }

@@ -78,8 +78,11 @@ M.quickfix = function()
     if is_open then
       vim.cmd "cclose"
     else
-      -- Populate quickfix list from diagnostics
-      vim.diagnostic.setqflist { open = false } -- don't open yet
+      -- Reopen a list something else made, such as a search; otherwise list the diagnostics.
+      local list = vim.fn.getqflist { size = 0, title = 0 }
+      if list.size == 0 or list.title == "Diagnostics" then
+        vim.diagnostic.setqflist { open = false } -- don't open yet
+      end
 
       -- Check if we have items
       local qflist = vim.fn.getqflist()

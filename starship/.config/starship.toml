@@ -99,16 +99,18 @@ format = '[\($state( $progress_current of $progress_total)\)]($style) '
 cherry_pick = "[🍒 PICKING](bold red)"
 
 [git_status]
-conflicted = "🏳"
-ahead = "🏎💨"
-behind = "😰"
-diverged = "😵"
-untracked = "🤷‍"
-stashed = "📦"
-modified = "📝"
-staged = '[++\($count\)](green)'
-renamed = "👅"
-deleted = "🗑"
+# Each state is a word and a count, and ends in the space that parts it from the next.
+format = '([$all_status$ahead_behind]($style))'
+conflicted = "conflict:$count "
+ahead = "ahead:$count "
+behind = "behind:$count "
+diverged = "ahead:$ahead_count behind:$behind_count "
+untracked = "new:$count "
+stashed = ""
+modified = "edited:$count "
+staged = '[staged:$count ](green)'
+renamed = "renamed:$count "
+deleted = "deleted:$count "
 
 # Built-in git_metrics diffs against HEAD (staged + unstaged) with no option to change
 # that, so count unstaged lines (`git diff`) plus lines of untracked text files.

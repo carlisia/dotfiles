@@ -1,48 +1,36 @@
 -- The named sessions behind <leader>-: a list with folders, newest first, and questions where
 -- something would be lost.
 
+local folders = require "utils.folder_session"
+local file = require "utils.session_file"
+
 local M = {}
 
 local function warn(text)
   vim.notify(text, vim.log.levels.WARN)
 end
 
----@class NamedSession
----@field name string
----@field path string
----@field folder string?
+---@class NamedSession: SessionFile
 ---@field gone boolean the folder no longer exists
 ---@field open boolean
----@field time integer
 
 -- The named sessions as they are on disk, newest first.
 ---@return NamedSession[]
 local function list()
   require "mini.sessions" -- a key pressed as the dashboard appears comes before mini.nvim is loaded
-  local found, dir = {}, vim.fs.normalize(MiniSessions.config.directory)
-  for name, kind in vim.fs.dir(dir) do
-    if kind == "file" then
-      local path = dir .. "/" .. name
-      local folder = require("utils.session_leave").folder_of(path)
-      found[#found + 1] = {
-        name = name,
-        path = path,
-        folder = folder,
-        gone = folder ~= nil and vim.fn.isdirectory(folder) == 0,
-        open = vim.fs.normalize(vim.v.this_session) == path,
-        time = vim.fn.getftime(path),
-      }
-    end
+  local found = file.list(vim.fs.normalize(MiniSessions.config.directory))
+  for _, session in ipairs(found) do
+    session.named = true
+    session.gone = session.folder ~= nil and vim.fn.isdirectory(session.folder) == 0
+    session.open = vim.fs.normalize(vim.v.this_session) == session.path
   end
-  table.sort(found, function(a, b)
-    return a.time ~= b.time and a.time > b.time or a.time == b.time and a.name < b.name
-  end)
   return found
 end
 
 local function row(session)
   local folder = session.folder and vim.fn.fnamemodify(session.folder, ":~") or ""
-  return ("%s  %s%s%s"):format(session.name, folder, session.gone and " (gone)" or "", session.open and " (open)" or "")
+  local state = not session.whole and " (damaged)" or session.gone and " (gone)" or session.open and " (open)" or ""
+  return ("%s  %s%s"):format(folders.title(session), folder, state)
 end
 
 ---@param prompt string
@@ -70,13 +58,15 @@ end
 
 ---@param session NamedSession
 local function open(session)
+  if not session.whole then
+    warn(("Not opened: session '%s' is damaged. <leader>-d deletes it."):format(session.name))
+    return
+  end
   if session.gone then
     warn(("Not opened: %s is gone. <leader>-d deletes the session."):format(vim.fn.fnamemodify(session.folder, ":~")))
     return
   end
-  require("utils.session_leave").ask(session.name, function()
-    MiniSessions.read(session.name)
-  end)
+  folders.restore(session, folders.title(session))
 end
 
 local function others()
@@ -85,8 +75,13 @@ local function others()
   end, list())
 end
 
+-- Lists the named sessions, then the layouts of this folder that were saved by themselves.
 function M.select()
-  choose("Open a session", others(), open)
+  local sessions = others()
+  for _, layout in ipairs(folders.layouts(vim.fn.getcwd())) do
+    sessions[#sessions + 1] = layout.whole and layout or nil
+  end
+  choose("Open a session", sessions, open)
 end
 
 -- Opens the newest session that is not open: the one before this, after a switch.
@@ -116,7 +111,12 @@ end
 -- Writes the open session, or asks which one this layout replaces.
 function M.update()
   for _, session in ipairs(list()) do
-    if session.open then
+    if session.open and file.changed(session.path) then
+      confirm(("Another Neovim saved '%s' since. Replace it with this layout?"):format(session.name), function()
+        MiniSessions.write(session.name)
+      end)
+      return
+    elseif session.open then
       MiniSessions.write(session.name)
       return
     end

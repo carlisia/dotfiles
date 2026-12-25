@@ -340,8 +340,8 @@ M.sessions = {
   hooks = {
     pre = {
       -- Another session is about to take the place of this layout.
-      read = function()
-        require("utils.folder_session").write()
+      read = function(session)
+        require("utils.folder_session").write(session.path)
       end,
       write = function()
         for _, win in ipairs(vim.api.nvim_list_wins()) do
@@ -353,7 +353,8 @@ M.sessions = {
       end,
     },
     post = {
-      read = function()
+      read = function(session)
+        require("utils.folder_session").opened(session.path)
         -- Wait until everything's restored before cleaning up
         vim.schedule(function()
           for _, win in ipairs(vim.api.nvim_list_wins()) do

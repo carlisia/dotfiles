@@ -3,19 +3,6 @@
 
 local M = {}
 
--- The folder a session file moves to, or nil.
----@param path string
----@return string?
-function M.folder_of(path)
-  local ok, lines = pcall(vim.fn.readfile, path, "", 40)
-  for _, line in ipairs(ok and lines or {}) do
-    local folder = line:match "^cd (.+)$"
-    if folder then
-      return vim.fs.normalize((folder:gsub("\\(.)", "%1")))
-    end
-  end
-end
-
 local function unsaved()
   return vim.tbl_filter(function(buf)
     return vim.bo[buf].modified and vim.bo[buf].buflisted

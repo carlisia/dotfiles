@@ -90,10 +90,12 @@ rex.action{
     local path = server .. "/Versions/Current/Rex Server.app/Contents/MacOS:" .. os.getenv("PATH")
     local r, err = rex.exec(
       { home .. "/code/bin/proj", "board", "--float" },
-      { env = { PATH = path, REX_BLOCK = ctx.block_id } }
+      { env = { PATH = path, REX_BLOCK = ctx.block_id }, timeout = 10 }
     )
     if not r then error(err, 0) end
-    if r.code ~= 0 then error(r.stderr, 0) end
+    if r.timed_out then error("proj board did not answer in 10 seconds", 0) end
+    if r.stderr:match("%S") and r.code ~= 0 then error(r.stderr, 0) end
+    if r.code ~= 0 then error("proj board ended with " .. (r.signal or "exit code " .. r.code), 0) end
   end,
 }
 rex.bind("cmd+b", "proj_board")

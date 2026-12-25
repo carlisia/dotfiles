@@ -7,13 +7,14 @@
 -- A label this script did not write is a topic somebody chose: a rename in the app, `rex
 -- window rename`, or an agent's prompt hook through `rex block rename`. It keeps that topic.
 -- A blank name hands the label back to this script. A topic chosen while an agent runs in
--- the pane lasts until that agent exits.
+-- the pane shows whenever that agent is in the foreground, and ends with it.
 
 local TERMINAL = "com.superlogical.terminal"
 local STATE_DIR = (os.getenv("XDG_STATE_HOME") or os.getenv("HOME") .. "/.local/state") .. "/rex"
 local STATE_FILE = STATE_DIR .. "/labels.json"
 local DELAY = 0.5 -- long enough that a quick `ls` never reaches the label
 local MAX_LABEL = 128 -- Rex rejects a longer one
+local MAX_RETRIES = 5 -- of a refresh that could not finish, each after twice the wait
 local MAX_TABS = 64 -- Rex's own limit; it tells the prefix "B - " from a name like "CI - "
 
 local SHELLS = { fish = true, zsh = true, bash = true, sh = true, login = true }
@@ -25,24 +26,66 @@ local agent_topics = {} -- pane ID -> { topic =, seq = } as last seen, to find t
 local seq = 0
 
 local slots = {} -- tab ID -> letter index; pane ID -> { tab =, slot = }
-local written = {} -- ID -> the label this script last gave it
+-- ID -> set of labels that are this script's own: the last one it gave, and any since whose
+-- write reported an error, because such a write may have landed all the same.
+local written = {}
 
-local function load_state()
-  local file = io.open(STATE_FILE)
-  if not file then return end
-  local saved = rex.json.decode(file:read("*a"))
-  file:close()
-  if saved then
-    chosen.tabs = saved.tabs or {}
-    chosen.panes = saved.panes or {}
+local function ours(id, label) return not written[id] or written[id][label] == true end
+
+local unsaved = false -- whether `chosen` holds something that the state file does not
+
+-- Writes a new file and moves it into place, so that a crash or a full disk leaves the old one.
+local function save_state()
+  unsaved = true
+  local fresh = STATE_FILE .. ".new"
+  local file, err = io.open(fresh, "w")
+  local ok = file ~= nil
+  if file then
+    ok, err = file:write(rex.json.encode(chosen, { indent = true }), "\n")
+    local closed, close_err = file:close()
+    if ok and not closed then ok, err = false, close_err end
+    if ok then ok, err = os.rename(fresh, STATE_FILE) end
   end
+  if not ok then return rex.log("error", "chosen topics are not saved: " .. tostring(err)) end
+  unsaved = false
 end
 
-local function save_state()
-  local file, err = io.open(STATE_FILE, "w")
-  if not file then return rex.log("error", err) end
-  file:write(rex.json.encode(chosen, { indent = true }), "\n")
+-- Moves a state file that cannot be used out of the way of the next save.
+local function set_aside(why)
+  local kept = STATE_FILE .. ".damaged-" .. os.time()
+  local ok, err = os.rename(STATE_FILE, kept)
+  rex.log("error", ("%s: %s. %s"):format(STATE_FILE, why, ok and "Kept as " .. kept or err))
+end
+
+local function is_pane_topic(value)
+  return type(value) == "table"
+    and type(value.topic) == "string"
+    and (value.pid == nil or type(value.pid) == "number")
+end
+
+local function load_state()
+  local file, err = io.open(STATE_FILE)
+  if not file then
+    -- By its text, because Rex gives every failure the same error number.
+    if not err:lower():find("no such file", 1, true) then set_aside(err) end
+    return
+  end
+  local saved, why = rex.json.decode(file:read("*a") or "")
   file:close()
+  if type(saved) ~= "table" or type(saved.tabs) ~= "table" or type(saved.panes) ~= "table" then
+    return set_aside(why or "does not hold tabs and panes")
+  end
+  local dropped = 0
+  for id, topic in pairs(saved.tabs) do
+    if type(topic) == "string" then chosen.tabs[id] = topic else dropped = dropped + 1 end
+  end
+  for id, value in pairs(saved.panes) do
+    if is_pane_topic(value) then chosen.panes[id] = value else dropped = dropped + 1 end
+  end
+  if dropped > 0 then
+    set_aside(dropped .. " damaged topics, the rest are in use")
+    save_state()
+  end
 end
 
 local function letters(n)
@@ -86,8 +129,17 @@ local function assign_slots(items, wrap)
   end
 end
 
+-- Rex refuses control characters in a label and trims every kind of Unicode space from its end,
+-- so each of those becomes a plain space. The byte sequences are their UTF-8 forms.
+local function plain_spaces(text)
+  text = text:gsub("%c", " "):gsub("\194[\128-\160]", " "):gsub("\225\154\128", " ")
+  text = text:gsub("\226\128[\128-\138\168\169\175]", " "):gsub("\226\129\159", " ")
+  return (text:gsub("\227\128\128", " "))
+end
+
 -- Cuts by bytes, which never exceeds a limit in characters, and never inside a character.
 local function fit(label)
+  label = plain_spaces(label)
   if #label > MAX_LABEL then
     label = label:sub(1, MAX_LABEL + 1):gsub("[\192-\255]?[\128-\191]*.$", "")
   end
@@ -110,7 +162,8 @@ local function directory(process, home)
   return process.cwd:match("([^/]+)/?$") or "/"
 end
 
--- The topic a pane reports by itself, and the agent process in its foreground, if any.
+-- The topic a pane reports by itself, and the agent process in its foreground, if any. The
+-- third result is an error, when Rex could not say what runs there.
 local function own_topic(session_id, block_id)
   local function ask(method)
     return rex.call("block.method", {
@@ -119,8 +172,9 @@ local function own_topic(session_id, block_id)
       method = method,
     })
   end
-  local info = ask("process")
-  local process = info and info.foreground
+  local info, err = ask("process")
+  if not info then return nil, nil, err or "no answer" end
+  local process = info.foreground
   if not process then return nil end
 
   local dir = directory(process, info.home)
@@ -142,9 +196,49 @@ local function is_default_block_label(block)
     or block.label:match("^Block %x+$") ~= nil
 end
 
+-- The labels of a session's tabs and panes by ID, as they are now.
+local function labels_now(session_id)
+  local view, err = rex.session.view{ session_id = session_id }
+  if not view then return nil, err end
+  local labels = {}
+  for _, window in ipairs(view.windows or {}) do
+    labels[window.window_id] = window.label
+    for _, layer in ipairs(window.layers or {}) do
+      for _, block in ipairs(layer.blocks or {}) do labels[block.block_id] = block.label end
+    end
+  end
+  return labels
+end
+
+-- Replaces the label `old` of a tab or pane by calling `set`. Returns an error if it could not.
+-- It looks again first: a name that somebody gave since `old` was read is not to be lost.
+local function relabel(session_id, id, old, label, set)
+  if label == old then
+    written[id] = { [label] = true }
+    return nil
+  end
+  local now, err = labels_now(session_id)
+  if not now then return err end
+  if now[id] ~= old then return "renamed or closed meanwhile" end
+  local done
+  done, err = set(label)
+  if done then
+    written[id] = { [label] = true }
+    return nil
+  end
+  written[id] = written[id] or { [old] = true }
+  written[id][label] = true
+  return err or "no answer"
+end
+
+-- Labels one session. Returns an error if something was left undone.
 local function refresh(session_id)
-  local view = rex.session.view{ session_id = session_id }
-  if not view then return end -- the session closed while this was pending
+  local view, trouble = rex.session.view{ session_id = session_id }
+  if not view then
+    trouble = tostring(trouble)
+    if trouble:find("session_not_found", 1, true) then return nil end -- closed while this was pending
+    return trouble
+  end
   local dirty = false
 
   local tabs = {}
@@ -156,7 +250,7 @@ local function refresh(session_id)
     tab.slot = slots[tab.id] or index
     if window.label:match("^Window %x+$") then
       if chosen.tabs[tab.id] then chosen.tabs[tab.id], dirty = nil, true end
-    elseif index and (written[tab.id] or window.label) == window.label then
+    elseif index and ours(tab.id, window.label) then
       tab.shown = topic
     else
       if index ~= tab.slot or not index then topic = window.label end
@@ -176,10 +270,10 @@ local function refresh(session_id)
 
   for _, tab in ipairs(tabs) do
     local letter = letters(tab.slot)
-    local newest, focused
+    local newest
 
     for _, pane in ipairs(tab.panes) do
-      local own, agent = own_topic(session_id, pane.id)
+      local own, agent, unknown = own_topic(session_id, pane.id)
       local owner, number, topic = pane.label:match("^(%u%u?)(%d+) %-%s*(.*)$")
       local known = slots[pane.id]
       if known then
@@ -187,9 +281,12 @@ local function refresh(session_id)
       elseif owner == letter then
         pane.slot = tonumber(number)
       end
-      if is_default_block_label(pane.block) then
+      if unknown then
+        -- Without the process, a new name cannot be tied to its agent: the retry reads it.
+        tab.unsure, trouble = true, unknown
+      elseif is_default_block_label(pane.block) then
         if chosen.panes[pane.id] then chosen.panes[pane.id], dirty = nil, true end
-      elseif not owner or (written[pane.id] or pane.label) ~= pane.label then
+      elseif not owner or not ours(pane.id, pane.label) then
         topic = topic or pane.label
         chosen.panes[pane.id] = topic ~= "" and { topic = topic, pid = agent and agent.pid } or nil
         dirty = true
@@ -197,9 +294,11 @@ local function refresh(session_id)
 
       local pick = chosen.panes[pane.id]
       if pick and pick.pid and not (agent and agent.pid == pick.pid) then
-        chosen.panes[pane.id], pick, dirty = nil, nil, true
+        -- A suspended agent comes back, so only another agent in its place ends the topic.
+        if agent then chosen.panes[pane.id], dirty = nil, true end
+        pick = nil
       end
-      pane.topic = pick and pick.topic or own
+      if not unknown then pane.topic = pick and pick.topic or own end
 
       if agent and pane.topic then
         local last = agent_topics[pane.id]
@@ -209,52 +308,66 @@ local function refresh(session_id)
           agent_topics[pane.id] = last
         end
         if not newest or last.seq > newest.seq then newest = last end
-      else
+      elseif not unknown then
         agent_topics[pane.id] = nil
       end
-      if pane.id == tab.focus then focused = pane.topic end
+      if pane.id == tab.focus then tab.focused_topic = pane.topic end
     end
-
+    tab.newest_topic = newest and newest.topic
     assign_slots(tab.panes, 99)
+  end
+
+  -- Before any label is written: a chosen name in a label of this script's own form no longer
+  -- shows that somebody chose it.
+  if dirty or unsaved then save_state() end
+
+  for _, tab in ipairs(tabs) do
+    local letter = letters(tab.slot)
     for _, pane in ipairs(tab.panes) do
       slots[pane.id] = { tab = tab.id, slot = pane.slot }
       if pane.topic then
         local label = fit(letter .. pane.slot .. " - " .. pane.topic)
-        if label ~= pane.label then
-          local _, err = rex.session.set_block_label{
-            session_id = session_id, block_id = pane.id, label = label,
-          }
-          if err then rex.log("warn", err) end
-        end
-        written[pane.id] = label
+        trouble = relabel(session_id, pane.id, pane.label, label, function(new)
+          return rex.session.set_block_label{ session_id = session_id, block_id = pane.id, label = new }
+        end) or trouble
       end
     end
 
     -- An agent's topic says more than the shell beside it, so focus decides only without one.
-    local topic = chosen.tabs[tab.id] or (newest and newest.topic) or focused or tab.shown
+    local topic = chosen.tabs[tab.id]
+    if not topic and not tab.unsure then topic = tab.newest_topic or tab.focused_topic end
+    topic = topic or tab.shown
     if topic then
       local label = fit(letter .. " - " .. topic)
-      if label ~= tab.label then
-        local _, err = rex.session.set_window_label{
-          session_id = session_id, window_id = tab.id, label = label,
-        }
-        if err then rex.log("warn", err) end
-      end
-      written[tab.id] = label
+      trouble = relabel(session_id, tab.id, tab.label, label, function(new)
+        return rex.session.set_window_label{ session_id = session_id, window_id = tab.id, label = new }
+      end) or trouble
     end
   end
 
-  if dirty then save_state() end
+  return trouble
 end
 
 -- One refresh per session per DELAY. Later events join the pending one instead of pushing it
 -- back, so a busy pane cannot hold up the labels.
 local pending = {}
+local failures = {} -- session ID -> refreshes in a row that left something undone
 local function schedule(session_id)
   if not session_id or pending[session_id] then return end
   pending[session_id] = rex.after(DELAY, function()
     pending[session_id] = nil
-    refresh(session_id)
+    local trouble = refresh(session_id)
+    if not trouble then
+      failures[session_id] = nil
+      return
+    end
+    local n = (failures[session_id] or 0) + 1
+    failures[session_id] = n
+    if n <= MAX_RETRIES then
+      rex.after(DELAY * 2 ^ (n - 1), function() schedule(session_id) end)
+    else
+      rex.log("warn", ("labels of %s may be out of date: %s"):format(session_id, trouble))
+    end
   end)
 end
 
@@ -273,22 +386,44 @@ end)
 
 rex.on("session_created", function(_, ev) schedule(ev.session.session_id) end)
 
+-- A tab that moves to another session closes in the one it leaves. So the topics of what closed
+-- are forgotten only once every session has been searched for it.
+local closed = {}
+local function forget_closed()
+  local list = rex.call("session.list")
+  if not list or not list.sessions then return end -- they stay in `closed` for the next time
+  local open = {}
+  for _, session in ipairs(list.sessions) do
+    local labels = labels_now(session.session_id)
+    if not labels then return end
+    for id in pairs(labels) do open[id] = true end
+  end
+  local dirty = false
+  for id in pairs(closed) do
+    if not open[id] and (chosen.tabs[id] or chosen.panes[id]) then
+      chosen.tabs[id], chosen.panes[id], dirty = nil, nil, true
+    end
+  end
+  closed = {}
+  if dirty then save_state() end
+end
+
+local forgetting
+local function on_closed(id)
+  slots[id], written[id] = nil, nil
+  if not chosen.tabs[id] and not chosen.panes[id] then return end
+  closed[id] = true
+  forgetting = forgetting or rex.after(DELAY, function()
+    forgetting = nil
+    forget_closed()
+  end)
+end
+
 rex.on("block_closed", function(_, ev)
   titles[ev.block_id], agent_topics[ev.block_id] = nil, nil
-  slots[ev.block_id], written[ev.block_id] = nil, nil
-  if chosen.panes[ev.block_id] then
-    chosen.panes[ev.block_id] = nil
-    save_state()
-  end
+  on_closed(ev.block_id)
 end)
-
-rex.on("window_closed", function(_, ev)
-  slots[ev.window_id], written[ev.window_id] = nil, nil
-  if chosen.tabs[ev.window_id] then
-    chosen.tabs[ev.window_id] = nil
-    save_state()
-  end
-end)
+rex.on("window_closed", function(_, ev) on_closed(ev.window_id) end)
 
 rex.exec{ "/bin/mkdir", "-p", STATE_DIR }
 load_state()

@@ -53,7 +53,7 @@ truncate_to_repo = false
 home_symbol = "$HOME"
 
 [cmd_duration]
-min_time = 5
+min_time = 5_000
 format = "took [$duration](bold purple)"
 
 [hostname]

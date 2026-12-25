@@ -184,6 +184,3 @@ if type -q eza
     end
     abbr llt "eza -l -a --icons --tree"
 end
-
-# Added by Antigravity
-fish_add_path /Users/carlisiacampos/.antigravity/antigravity/bin

@@ -6,7 +6,7 @@ local linterConfig = vim.fn.stdpath "config" .. "/lint"
 return {
   -- Overrides of native plugins
   { "lukas-reineke/indent-blankline.nvim", enabled = false },
-  { "nvim-telescope/telescope.nvim", enabled = true },
+  { "nvim-telescope/telescope.nvim", enabled = true, opts = require("configs.telescope").opts },
   { "nvim-tree/nvim-tree.lua", enabled = false },
   { "folke/which-key.nvim", enabled = false },
   { "windwp/nvim-autopairs", enabled = false },
@@ -402,20 +402,20 @@ return {
       require("leetcode").setup {
         lang = "golang",
         picker = { provider = "telescope" },
-        injector = {
-          -- LeetCode's Go snippets have no package clause, which gopls (and gci)
-          -- reject; injected lines sit outside the submitted code. The function
-          -- form is required: the plugin's list form merges with default imports,
-          -- and Go has none, which errors.
-          golang = {
-            imports = function()
-              return { "package main" }
-            end,
-          },
-        },
+        -- Reopening a solved problem shows its solution; <leader>LR brings back the starter code.
+        editor = { reset_previous_code = false },
+        -- The test cases are editable text, where r replaces a character and U is redo.
+        keys = { reset_testcases = "<C-r>", use_testcase = "<C-t>" },
+        -- Start in a tab of its own when files are open, instead of refusing.
+        plugins = { non_standalone = true },
       }
       require("configs.leetcode_signin").setup { browser = "edge" }
       require("configs.leetcode_resume").setup()
+      require("configs.leetcode_autosave").setup()
+      require("configs.leetcode_go_header").setup()
+      require("configs.leetcode_editor").setup()
+      require("configs.leetcode_console").setup()
+      require("configs.leetcode_offline").setup()
     end,
   },
   --- Tools

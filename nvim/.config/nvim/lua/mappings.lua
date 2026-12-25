@@ -20,9 +20,10 @@ map({ "n", "v" }, "\\u", "<Cmd>DBUIToggle<CR>", { desc = "Toggle 'DB ui'" })
 map({ "n", "v" }, "\\q", toggles.loclist, { desc = "Toggle 'loclist'" })
 map({ "n", "v" }, "\\Q", toggles.quickfix, { desc = "Toggle 'quickfix'" })
 -- :restart saves the session, restarts Nvim, and restores it. It stops at unsaved text, and
--- its error does not reach the screen, so it is shown as a notification.
+-- its error does not reach the screen, so it is shown as a notification. A session cannot
+-- restore LeetCode, so an Nvim started for it comes back to its menu, with ! for no session.
 map("n", "\\R", function()
-  local ok, err = pcall(vim.cmd.restart)
+  local ok, err = pcall(vim.cmd.restart, { bang = vim.fn.argv(0) == "leetcode.nvim" })
   if not ok then
     vim.notify("Not restarted. " .. tostring(err):gsub("^.-(E%d+:)", "%1"), vim.log.levels.WARN)
   end
@@ -238,17 +239,32 @@ map("n", "<leader>-u", "<Cmd>lua MiniSessions.select('write')<CR>", { desc = "Up
 map("n", "<leader>-p", "<Cmd>lua MiniSessions.read(MiniSessions.get_latest())<CR>", { desc = "Pop the latest session" })
 
 ---- LeetCode
-map("n", "<leader>Lr", "<cmd>Leet run<CR>", { desc = "Run solution" })
-map("n", "<leader>Ls", "<cmd>Leet submit<CR>", { desc = "Submit solution" })
-map("n", "<leader>Lc", "<cmd>Leet console<CR>", { desc = "Console" })
-map("n", "<leader>Ld", "<cmd>Leet desc<CR>", { desc = "Toggle description" })
-map("n", "<leader>Lh", "<cmd>Leet hints<CR>", { desc = "Hints" })
-map("n", "<leader>Li", "<cmd>Leet info<CR>", { desc = "Question info" })
-map("n", "<leader>Ll", "<cmd>Leet list<CR>", { desc = "List problems" })
-map("n", "<leader>Lq", "<cmd>Leet daily<CR>", { desc = "Question of the day" })
-map("n", "<leader>Lm", "<cmd>Leet menu<CR>", { desc = "Menu" })
-map("n", "<leader>Lb", "<cmd>Leet last_submit<CR>", { desc = "Bring back last submission" })
-map("n", "<leader>LR", "<cmd>Leet reset<CR>", { desc = "Reset to starter code" })
+-- :Leet takes no subcommand until LeetCode is started, so any of these keys starts it first.
+local function leet(command)
+  return function()
+    if vim.api.nvim_get_commands({}).Leet.nargs == "0" then
+      vim.cmd "Leet"
+      return
+    end
+    local ok, err = pcall(vim.cmd, "Leet " .. command)
+    if not ok then
+      vim.notify("LeetCode: " .. tostring(err):gsub("^.*: ", ""), vim.log.levels.WARN)
+    end
+  end
+end
+map("n", "<leader>Lr", leet "run", { desc = "Run solution" })
+map("n", "<leader>Ls", leet "submit", { desc = "Submit solution" })
+map("n", "<leader>Lc", leet "console", { desc = "Console" })
+map("n", "<leader>Ld", leet "desc", { desc = "Toggle description" })
+map("n", "<leader>Lh", leet "hints", { desc = "Hints" })
+map("n", "<leader>Li", leet "info", { desc = "Question info" })
+map("n", "<leader>Ll", leet "list", { desc = "List problems" })
+map("n", "<leader>Lq", leet "daily", { desc = "Question of the day" })
+map("n", "<leader>Lm", leet "menu", { desc = "Menu" })
+map("n", "<leader>Lb", leet "last_submit", { desc = "Bring back last submission" })
+map("n", "<leader>LR", leet "reset", { desc = "Reset to starter code" })
+map("n", "<leader>Lo", leet "open", { desc = "Open in browser" })
+map("n", "<leader>Lk", "<cmd>LeetCookieImport<CR>", { desc = "Import cookie (signed out)" })
 
 ---- Gitsigns
 map("n", "<leader>Gr", "<Cmd>Gitsigns reset_hunk<CR>", { desc = "Reset hunk" })

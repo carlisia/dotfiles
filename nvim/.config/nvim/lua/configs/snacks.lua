@@ -231,6 +231,8 @@ M.opts = {
       return not (notif.msg or ""):find "^watch%.watch[a-z]*: ENOENT"
     end,
   },
+  -- Show the whole of a long notification; the end is often the part that says what to do.
+  styles = { notification = { wo = { wrap = true } } },
   quickfile = {
     enabled = true,
     -- any treesitter langs to exclude:

@@ -8,6 +8,7 @@ $username\
 $hostname\
 $directory\
 $git_branch\
+$git_commit\
 $git_state\
 $git_status\
 ${custom.git_metrics_unstaged}\
@@ -17,6 +18,7 @@ $kubernetes\
 $line_break\
 $golang\
 $python\
+$status\
 $character"""
 
 # Comment/uncomment the lines below to toggle between a loaded and a very minimalist prompt. Good for doing code demos.
@@ -119,7 +121,7 @@ command = '''{ git diff --numstat; git ls-files -z -o --exclude-standard | xargs
 format = '($output )'
 
 [kubernetes]
-format = '[$context \($namespace\)](dimmed green) '
+format = '[$context( \($namespace\))](dimmed green) '
 # format = '[>$context](dimmed red) [$namespace](dimmed green) '
 disabled = false
 [kubernetes.context_aliases]
@@ -132,7 +134,7 @@ style = 'yellow bold'
 format = '[$symbol($version )]($style)'
 
 [python]
-format = '[🐍 $version](bold green) '
+format = '[🐍 $version( \($virtualenv\))](bold green) '
 
 [container]
 format = '[$symbol \[$name\]]($style) '

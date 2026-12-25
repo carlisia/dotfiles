@@ -286,10 +286,13 @@ After cloning the dotfiles, create symlinks for all configurations.
 
 > This can be done before installing the actual tools - the configs will be ready when you install each tool.
 
+On a new mac, fish has already made `~/.config/fish`, with a starter `config.fish` and fisher's files in it, and stow stops at a file it did not link. The first line below moves that folder aside, unless it is already the link into the repo.
+
 ```bash
 cd ~/code/src/github.com/carlisia/dotfiles
 
 # Shell and terminal
+test -L ~/.config/fish || mv ~/.config/fish ~/.config/fish.before-stow
 stow fish -t $HOME
 stow starship -t $HOME
 stow ghostty -t $HOME

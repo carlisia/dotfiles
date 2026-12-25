@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pre-commit checks on staged content: nvim Lua (stylua, luacheck), fish (syntax,
+# Pre-commit checks on staged content: nvim (stylua, luacheck, its tests), fish (syntax,
 # fish_indent), shell scripts (shellcheck errors), and JSON/TOML/YAML syntax. Every
 # section runs; any failure refuses the commit. ALL=1 .githooks/pre-commit checks every
 # tracked file in the working tree instead. Bypass once with: git commit --no-verify
@@ -53,6 +53,29 @@ if [ -n "$lua" ]; then
     content "$f" | luacheck --config nvim/.config/nvim/.luacheckrc --formatter plain \
       --filename "$f" - || fail "luacheck: $f"
   done
+fi
+
+# Any staged change to the nvim config, a deletion too, runs its tests on a copy of the staged
+# config. Git's own variables are dropped, or the repositories that the tests make would be
+# this one.
+nvim=nvim/.config/nvim
+if [ -n "${ALL:-}" ] || ! git diff --cached --quiet -- "$nvim" ":!$nvim/*.md"; then
+  need nvim "brew install neovim"
+  copy=$(mktemp -d "${TMPDIR:-/tmp}/nvim-staged.XXXXXX")
+  mkdir "$copy/run"
+  if [ -n "${ALL:-}" ]; then
+    mkdir -p "$copy/${nvim%/*}" && cp -R "$nvim" "$copy/$nvim"
+  else
+    git ls-files -z -- "$nvim" | git checkout-index -z --stdin --prefix="$copy/"
+  fi
+  echo "pre-commit: running the nvim tests..." >&2
+  # shellcheck disable=SC2046 # one name per line
+  if tested=$(unset $(git rev-parse --local-env-vars) && TEST_ROOT="$copy/run" "$copy/$nvim/tests/run.sh"); then
+    ! command -v trash >/dev/null || trash "$copy"
+  else
+    printf '%s\n' "$tested" | grep -v '^ok ' >&2
+    fail "nvim tests; run them with $nvim/tests/run.sh"
+  fi
 fi
 
 # Fish must parse and match fish_indent. Fix with: fish_indent -w FILE.

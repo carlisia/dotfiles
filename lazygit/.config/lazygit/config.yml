@@ -1,4 +1,6 @@
 gui:
+  # A flat list, so that the first thing selected is a file and not its folder.
+  showFileTree: false
   # newpaper_dark
   authorColors:
     "*": "#8195E7"
@@ -35,3 +37,8 @@ gui:
       - "#5FAFD7"
     unstagedChangesColor:
       - "#D73A49"
+keybinding:
+  universal:
+    # Ignoring whitespace blanks the diff of a re-indented file, and lazygit remembers it for
+    # every later session. Its default key, Ctrl-w, is Neovim's window key.
+    toggleWhitespaceInDiffView: <f3>

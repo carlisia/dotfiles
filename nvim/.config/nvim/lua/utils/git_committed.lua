@@ -86,8 +86,17 @@ local function render_signs(bufnr)
   end
 end
 
--- Recompute the overlay for a buffer, then render signs and refresh the map.
-function M.refresh(bufnr)
+-- Says how many lines of a buffer the last n commits left marked.
+local function report(bufnr, n)
+  local lines = vim.tbl_count(committed[bufnr] or {})
+  local commits = n == 1 and "the last commit" or ("the last %d commits"):format(n)
+  local what = lines == 0 and "No lines here are" or lines == 1 and "1 line here is" or lines .. " lines here are"
+  vim.notify(("%s from %s"):format(what, commits))
+end
+
+-- Recompute the overlay for a buffer, then render signs and refresh the map. on_done runs
+-- after that, and not at all for a buffer that gitsigns does not track.
+function M.refresh(bufnr, on_done)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local n = depth[bufnr]
   if not n or n <= 0 then
@@ -142,6 +151,9 @@ function M.refresh(bufnr)
       pcall(function()
         require("mini.map").refresh({}, { lines = false, scrollbar = false })
       end)
+      if on_done then
+        on_done()
+      end
     end)
   end)
 end
@@ -158,16 +170,21 @@ end
 -- Set the look-back depth. When global, apply to every loaded buffer and
 -- remember it as the default for buffers opened later.
 function M.set_depth(n, global)
-  n = tonumber(n)
-  if not n then
+  local count = tonumber(n)
+  if not count or count < 1 or count % 1 ~= 0 then
+    vim.notify(("%s is not a number of commits"):format(n), vim.log.levels.WARN)
     return
   end
+  n = count
   if global then
     M._global = n
+    local current = vim.api.nvim_get_current_buf()
     for _, b in ipairs(vim.api.nvim_list_bufs()) do
       if vim.api.nvim_buf_is_loaded(b) then
         depth[b] = n
-        M.refresh(b)
+        M.refresh(b, b == current and function()
+          report(b, n)
+        end or nil)
       end
     end
   else

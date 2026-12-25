@@ -51,6 +51,50 @@ vim.api.nvim_create_autocmd("BufDelete", {
 -- closes; every open starts again at this width.
 local EXPLORER_WIDTH = 25
 
+-- In the commit lists of a file and of a line, Enter shows the commit and <C-r> puts the
+-- file back to it, after a question. The picker's own Enter checks the old version out
+-- over the file and stages it, without asking.
+local commit_list = {
+  confirm = function(picker, item)
+    picker:close()
+    if item then
+      require("utils.git_commit").show(item)
+    end
+  end,
+  actions = {
+    git_restore_from = function(picker, item)
+      if item then
+        require("utils.git_commit").restore(picker, item)
+      end
+    end,
+  },
+  win = { input = { keys = { ["<c-r>"] = { "git_restore_from", mode = { "n", "i" }, nowait = true } } } },
+}
+
+-- Opens a changed file at its first changed line, or a hunk at its own.
+local function open_at_change(picker, item, action)
+  if item then
+    local diff = item.diff
+    if not diff then
+      local cmd = { "git", "diff", "HEAD", "--no-color", "--no-ext-diff", "--", item.file }
+      diff = vim.system(cmd, { cwd = item.cwd, text = true }):wait().stdout
+    end
+    local first, body = (diff or ""):match "@@ %-%S+ %+(%d+)[^\n]*\n(.*)"
+    if first then
+      -- A hunk starts with unchanged lines, which begin with a space.
+      local line = tonumber(first)
+      for text in vim.gsplit(body, "\n") do
+        if text:sub(1, 1) ~= " " then
+          break
+        end
+        line = line + 1
+      end
+      item.pos = { math.max(line, 1), 0 }
+    end
+  end
+  Snacks.picker.actions.jump(picker, item, action)
+end
+
 local root_patterns = {
   ".git",
   "go.mod",
@@ -266,6 +310,16 @@ M.opts = {
         exclude = excluded,
       },
       grep_buffers = { ignored = true, hidden = true },
+      git_log_file = commit_list,
+      git_log_line = commit_list,
+      git_status = { confirm = open_at_change },
+      git_diff = { confirm = open_at_change },
+      git_stash = {
+        confirm = function(picker, item)
+          picker:close()
+          Snacks.picker.actions.git_stash_apply(picker, item)
+        end,
+      },
       -- grep = { ignored = true, hidden = true },
       -- grep_word = { ignored = true, hidden = true },
       explorer = {
@@ -565,7 +619,7 @@ M.keys = {
   {
     "<leader>gg",
     function()
-      Snacks.lazygit()
+      require("utils.lazygit").open()
     end,
     desc = "Lazygit",
   },
@@ -579,21 +633,21 @@ M.keys = {
   {
     "<leader>gl",
     function()
-      Snacks.lazygit.log()
+      require("utils.lazygit").open { "log" }
     end,
     desc = "Git logs",
   },
   {
     "<leader>gL",
     function()
-      Snacks.picker.git_log_line()
+      require("utils.git_line").log()
     end,
     desc = "Git log line",
   },
   {
     "<leader>gb",
     function()
-      Snacks.git.blame_line()
+      require("utils.git_line").blame()
     end,
     desc = "Git blame line",
   },
@@ -942,6 +996,13 @@ end
 function M.config(_, opts)
   opts.picker.sources.explorer.sort = explorer_search_sort
   require("snacks").setup(opts)
+  -- The box of a yes-or-no question is 60 columns wide and cuts a longer one from the left,
+  -- which loses the verb, so a path in it is shown by its last name.
+  local util = require "snacks.picker.util"
+  local confirm = util.confirm
+  util.confirm = function(prompt, fn)
+    return confirm((prompt:gsub("`[^`]*/([^`/]+)`", "`%1`")), fn)
+  end
   fix_image_reshow()
   fix_image_conceal_lines()
   fix_explorer_order()

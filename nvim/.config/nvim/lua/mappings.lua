@@ -273,6 +273,9 @@ map("n", "<leader>Lk", "<cmd>LeetCookieImport<CR>", { desc = "Import cookie (sig
 ---- Gitsigns
 map("n", "<leader>Gr", "<Cmd>Gitsigns reset_hunk<CR>", { desc = "Reset hunk" })
 map("n", "<leader>Gp", "<Cmd>Gitsigns nav_hunk prev<CR>", { desc = "Previous hunk" })
+map("n", "<leader>Gn", "<Cmd>Gitsigns nav_hunk next<CR>", { desc = "Next hunk" })
+map("n", "<leader>Gs", "<Cmd>Gitsigns stage_hunk<CR>", { desc = "Stage or unstage hunk" })
+map("n", "<leader>Gv", "<Cmd>Gitsigns preview_hunk<CR>", { desc = "View old text of hunk" })
 map("n", "<leader>Gb", function()
   require("utils.git_committed").reset(true)
 end, { desc = "Clear committed-history overlay" })

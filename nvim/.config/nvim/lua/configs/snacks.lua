@@ -171,12 +171,17 @@ M.opts = {
           desc = "Config",
           action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})",
         },
-        { icon = " ", key = "S", desc = "Restore Last Session", section = "session" },
+        {
+          icon = " ",
+          key = "S",
+          desc = "Restore Last Session",
+          action = ":lua require('utils.folder_session').last()",
+        },
         {
           icon = " ",
           key = "s",
           desc = "Select a Session",
-          action = ":lua MiniSessions.select()",
+          action = ":lua require('utils.session_keys').select()",
         },
         { icon = "󰒲 ", key = "L", desc = "Lazy", action = ":Lazy", enabled = package.loaded.lazy ~= nil },
         { icon = " ", key = "q", desc = "Quit", action = ":qa" },
@@ -230,7 +235,21 @@ M.opts = {
         key = "l",
         action = ":Leet",
       },
-      { pane = 2, icon = " ", title = "Projects", section = "projects", indent = 2, padding = 1 },
+      -- Built anew at each draw: a section table with a title loses its action after the first.
+      function()
+        local projects = Snacks.dashboard.sections.projects {
+          action = function(folder)
+            require("utils.folder_session").open(folder)
+          end,
+        }
+        return vim.tbl_extend("error", projects, {
+          pane = 2,
+          icon = " ",
+          title = "Projects",
+          indent = 2,
+          padding = 1,
+        })
+      end,
       {
         pane = 2,
         icon = " ",
@@ -374,7 +393,9 @@ M.opts = {
           sort_empty = true, -- sort even when the filter is empty
           cwd_bonus = true,
         },
+        filter = { cwd = false }, -- the other projects are the ones to go to
         dev = { "~/.config/", "~/code/src/github.com/" },
+        max_depth = 3, -- owner/repo/.git
         projects = {
           vault_main,
           gh_projects,
@@ -391,6 +412,12 @@ M.opts = {
           "~/Documents/04-Archive/",
         },
         patterns = root_patterns,
+        confirm = function(picker, item)
+          picker:close()
+          if item then
+            require("utils.folder_session").open(item.file)
+          end
+        end,
       },
     },
     ui_select = true, -- replace `vim.ui.select` with /the snacks picker

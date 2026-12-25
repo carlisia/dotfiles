@@ -356,6 +356,7 @@ return {
       require("mini.operators").setup()
       require("mini.pairs").setup()
       require("mini.sessions").setup(require("configs.mini").sessions)
+      require("utils.folder_session").setup()
       require("mini.splitjoin").setup {
         mappings = {
           toggle = "\\k",

@@ -22,9 +22,13 @@ map({ "n", "v" }, "\\Q", toggles.quickfix, { desc = "Toggle 'quickfix'" })
 -- :restart saves the session, restarts Nvim, and restores it. It stops at unsaved text, and
 -- its error does not reach the screen, so it is shown as a notification. A session cannot
 -- restore LeetCode, so an Nvim started for it comes back to its menu, with ! for no session.
+-- A restart that stops has already made a temporary file the open session; the real one goes
+-- back in its place, or later changes to the layout would be saved to the temporary file.
 map("n", "\\R", function()
+  local session = vim.v.this_session
   local ok, err = pcall(vim.cmd.restart, { bang = vim.fn.argv(0) == "leetcode.nvim" })
   if not ok then
+    vim.v.this_session = session
     vim.notify("Not restarted. " .. tostring(err):gsub("^.-(E%d+:)", "%1"), vim.log.levels.WARN)
   end
 end, { desc = "Restart" })
@@ -222,21 +226,12 @@ map("n", "\\M", toggles.mini_map_focus, { desc = "Focus 'mini map'" })
 map("n", "\\f", toggles.folds, { desc = "Toggle 'folds'" })
 map("n", "\\o", "<cmd>Outline!<cr>", { desc = "Toggle 'outline'" })
 
-map("n", "<leader>-a", function()
-  local name = vim.fn.input "Session Name > "
-  if name == "" then
-    return
-  end
-  if MiniSessions.detected[name] then
-    vim.notify(("Session '%s' already exists; <leader>-u updates it"):format(name), vim.log.levels.WARN)
-    return
-  end
-  MiniSessions.write(name)
-end, { desc = "Add a session" })
-map("n", "<leader>-d", "<Cmd>lua MiniSessions.select('delete')<CR>", { desc = "Delete a session" })
-map("n", "<leader>-s", "<Cmd>lua MiniSessions.select()<CR>", { desc = "Select a session" })
-map("n", "<leader>-u", "<Cmd>lua MiniSessions.select('write')<CR>", { desc = "Update a session" })
-map("n", "<leader>-p", "<Cmd>lua MiniSessions.read(MiniSessions.get_latest())<CR>", { desc = "Pop the latest session" })
+local session_keys = require "utils.session_keys"
+map("n", "<leader>-a", session_keys.add, { desc = "Add a session" })
+map("n", "<leader>-d", session_keys.delete, { desc = "Delete a session" })
+map("n", "<leader>-s", session_keys.select, { desc = "Select a session" })
+map("n", "<leader>-u", session_keys.update, { desc = "Update the session" })
+map("n", "<leader>-p", session_keys.latest, { desc = "Pop the latest session" })
 
 ---- LeetCode
 -- :Leet takes no subcommand until LeetCode is started, so any of these keys starts it first.

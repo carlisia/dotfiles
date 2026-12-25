@@ -72,6 +72,7 @@ end
 
 require "options"
 require "utils.autocmds"
+require("utils.unsaved_text").setup()
 require "nvchad.autocmds"
 
 -- Wrap mappings in case there are plugin-dependent or async features

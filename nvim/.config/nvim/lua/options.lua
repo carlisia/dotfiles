@@ -61,3 +61,7 @@ opt.clipboard:append { "unnamed", "unnamedplus" }
 -- Keep the old file until the new one is written, so a full disk or a crash during :w leaves
 -- a whole copy. mini.basics turns this off, and its setup runs before this file.
 option.writebackup = true
+
+-- Undo survives when another program saves the open file, however long it is. By default a
+-- file of more than 10000 lines loses its history on such a reload.
+option.undoreload = -1

@@ -4,5 +4,7 @@ std = "luajit"
 -- globals this config assigns: Snacks in lua/configs/snacks.lua, MiniFiles in
 -- lua/utils/autocmds.lua.
 globals = { "vim", "Snacks", "MiniFiles" }
+-- Plugin globals this config only reads.
+read_globals = { "MiniSessions", "Obsidian" }
 -- stylua owns layout, including line width (.stylua.toml column_width).
 max_line_length = false

@@ -57,3 +57,7 @@ require("luasnip.loaders.from_lua").load {
 
 g.root_spec = { "cwd" }
 opt.clipboard:append { "unnamed", "unnamedplus" }
+
+-- Keep the old file until the new one is written, so a full disk or a crash during :w leaves
+-- a whole copy. mini.basics turns this off, and its setup runs before this file.
+option.writebackup = true

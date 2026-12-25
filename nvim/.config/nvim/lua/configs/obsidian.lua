@@ -84,31 +84,15 @@ M.opts = {
     },
   },
 
-  note_id_func = function(title)
-    local obsidian = require "obsidian"
-
-    if title ~= nil and title ~= "" then
-      local filename = title:gsub(" ", "-"):gsub("[^A-Za-z0-9-]", ""):lower() .. ".md"
-      local path = obsidian.config.dir / filename
-
-      if path:exists() then
-        local lines = vim.fn.readfile(tostring(path))
-        for _, line in ipairs(lines) do
-          local id = line:match "^id:%s*(.+)"
-          if id then
-            return id
-          end
-        end
-        return filename:gsub("%.md$", "")
-      end
-    end
-
+  -- A random id for every note, whatever its title: an id shared by two notes makes their
+  -- links ambiguous, and the second one would be written over the first. The bytes come from
+  -- the system because math.random gives the same sequence in every new editor.
+  note_id_func = function()
     local charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    local id = ""
-    for _ = 1, 8 do
-      local rand = math.random(#charset)
-      id = id .. charset:sub(rand, rand)
-    end
+    local id = assert(vim.uv.random(8)):gsub(".", function(byte)
+      local n = byte:byte() % #charset + 1
+      return charset:sub(n, n)
+    end)
     return "nvm-" .. id
   end,
 

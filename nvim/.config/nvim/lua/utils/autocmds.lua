@@ -1,6 +1,7 @@
 local helper = require "utils.functions"
 require "utils.mermaid_fold"
 require "utils.mini_files_watch"
+require "utils.mini_files_keep"
 
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "markdown", "text", "gitcommit" },
@@ -19,14 +20,44 @@ vim.api.nvim_create_autocmd("User", {
         return
       end
 
+      -- A folder made in place of a missing vault, such as an unmounted one, would hold
+      -- notes that the vault never gets.
       local vault_main = vim.env.VAULT_MAIN or ""
+      if vim.fn.isdirectory(vault_main) == 0 then
+        vim.notify("No note created: $VAULT_MAIN is unset or not a folder: " .. vault_main, vim.log.levels.ERROR)
+        return
+      end
       local inbox_dir = vault_main .. "/§ Inbox/"
-      local filename = title:gsub("[^A-Za-z0-9 ]", "") .. ".md"
-      local path = vim.fn.expand(inbox_dir .. filename)
+
+      -- Some notes are named by their title's ASCII letters and digits alone, which gives
+      -- C and C++ one name. Such a note is this title's only when its head holds the title.
+      local ascii_name = title:gsub("[^A-Za-z0-9 ]", "") .. ".md"
+      local head = vim.fn.filereadable(inbox_dir .. ascii_name) == 1
+          and vim.fn.readfile(inbox_dir .. ascii_name, "", 12)
+        or {}
+      local is_same = vim.iter(head):any(function(line)
+        return vim.trim(line:gsub("^aliases:", ""):gsub("^%s*%- ", ""):gsub("^#", "")) == title
+      end)
+
+      -- Otherwise only what a file name, or an Obsidian link to it, cannot hold is dropped.
+      local filename = is_same and ascii_name
+        or vim.trim(title:gsub('[%c/\\:*?"<>|#^%[%]]', ""):gsub("^%.+", "")) .. ".md"
+      if filename == ".md" then
+        vim.notify("No note created: the title has no character a file name can hold.", vim.log.levels.WARN)
+        return
+      end
+      local path = inbox_dir .. filename
 
       if vim.fn.filereadable(path) == 1 then
-        vim.notify("Note exists: " .. filename, vim.log.levels.INFO)
-        vim.cmd("edit " .. path)
+        if filename == ascii_name and not is_same then
+          vim.notify(
+            ("%s exists, but its head does not hold the title '%s'"):format(filename, title),
+            vim.log.levels.WARN
+          )
+        else
+          vim.notify("Note exists: " .. filename, vim.log.levels.INFO)
+        end
+        vim.cmd.edit(vim.fn.fnameescape(path))
         return
       end
 
@@ -56,7 +87,7 @@ vim.api.nvim_create_autocmd("User", {
       vim.fn.writefile(lines, path)
 
       vim.notify("New note created: " .. filename, vim.log.levels.INFO)
-      vim.cmd("edit " .. path)
+      vim.cmd.edit(vim.fn.fnameescape(path))
     end, { nargs = "*" })
   end,
 })

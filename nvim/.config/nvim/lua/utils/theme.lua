@@ -5,12 +5,43 @@ local M = {}
 M.default = "bearded-arc"
 M.toggle_pair = { "bearded-arc", "one_light" }
 
+-- Replaces old with new in a file, chadrc.lua by default, as nvchad.utils.replace_word does,
+-- but through a second file renamed into place: a crash leaves the old file or the new one,
+-- never an empty chadrc, which stops nvconfig and every mapping after it from loading.
+local function replace_word(old, new, filepath)
+  filepath = filepath or vim.fn.stdpath "config" .. "/lua/chadrc.lua"
+  local file = assert(io.open(filepath, "r"))
+  local content = file:read "*a"
+  file:close()
+
+  local replaced = content:gsub(vim.pesc(old), function()
+    return new
+  end)
+  local tmp = filepath .. ".tmp"
+  local out = assert(io.open(tmp, "w"))
+  local ok, err = out:write(replaced)
+  local closed, close_err = out:close()
+  if ok and closed then
+    ok, err = vim.uv.fs_rename(tmp, filepath)
+  end
+  if not (ok and closed) then
+    os.remove(tmp)
+    error(("theme not saved in %s: %s"):format(filepath, err or close_err), 0)
+  end
+end
+
+-- Puts replace_word in place of NvChad's, for NvChad's theme picker. NvChad reloads its
+-- modules, so call this before each use.
+function M.use_safe_replace()
+  require("nvchad.utils").replace_word = replace_word
+end
+
 -- Loads name and persists it as chadrc's base46.theme, the way NvChad's picker and toggle do.
 local function apply(name)
   package.loaded.chadrc = nil
   local saved = require("chadrc").base46.theme
   if saved ~= name then
-    require("nvchad.utils").replace_word('theme = "' .. saved .. '"', 'theme = "' .. name .. '"')
+    replace_word('theme = "' .. saved .. '"', 'theme = "' .. name .. '"')
   end
 
   require("nvconfig").base46.theme = name

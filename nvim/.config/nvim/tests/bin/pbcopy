@@ -1,0 +1,3 @@
+#!/bin/sh
+# Discards what is copied.
+cat > /dev/null

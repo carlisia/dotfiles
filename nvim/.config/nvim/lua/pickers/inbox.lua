@@ -64,7 +64,7 @@ return function()
     end,
     confirm = function(picker, item)
       picker:close()
-      vim.cmd("edit " .. item.path)
+      vim.cmd.edit(vim.fn.fnameescape(item.path))
     end,
   }
 end

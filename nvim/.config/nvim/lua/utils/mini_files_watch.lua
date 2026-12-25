@@ -25,15 +25,17 @@ local function explorer_state()
   return MiniFiles.get_explorer_state()
 end
 
--- Whether any explorer window shows a directory buffer with unsaved edits. mini.files
--- counts edits internally and never sets 'modified'; the one public trace of that count
--- is the window's border, which it links to MiniFilesBorderModified while edits wait.
-local function has_pending_edits(state)
-  for _, w in ipairs(state.windows) do
-    if
-      vim.api.nvim_win_is_valid(w.win_id)
-      and vim.wo[w.win_id].winhighlight:find("MiniFilesBorderModified", 1, true)
-    then
+-- The lines mini.files last drew in each of its buffers.
+local drawn = {} ---@type table<integer, string[]>
+
+-- Whether any directory buffer holds unsaved edits: its lines differ from the ones drawn.
+-- mini.files keeps the buffers of directories navigated away from, and synchronizes those
+-- too, so the ones no window shows count as well.
+local function has_pending_edits()
+  for buf, lines in pairs(drawn) do
+    if not vim.api.nvim_buf_is_loaded(buf) then
+      drawn[buf] = nil
+    elseif not vim.deep_equal(lines, vim.api.nvim_buf_get_lines(buf, 0, -1, false)) then
       return true
     end
   end
@@ -41,8 +43,7 @@ local function has_pending_edits(state)
 end
 
 local function sync()
-  local state = explorer_state()
-  if state == nil or has_pending_edits(state) then
+  if explorer_state() == nil or has_pending_edits() then
     return
   end
   require("mini.files").synchronize()
@@ -116,6 +117,15 @@ vim.api.nvim_create_autocmd("User", {
   pattern = { "MiniFilesExplorerOpen", "MiniFilesBufferUpdate" },
   callback = function()
     vim.schedule(rewatch)
+  end,
+})
+
+vim.api.nvim_create_autocmd("User", {
+  group = group,
+  pattern = "MiniFilesBufferUpdate",
+  callback = function(args)
+    local buf = args.data.buf_id
+    drawn[buf] = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   end,
 })
 

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Records its arguments and fails, as with no network.
+echo "$*" >> "$TEST_DIR/curl.calls"
+exit 7

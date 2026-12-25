@@ -92,17 +92,42 @@ local function find_project_root()
   return vim.fn.getcwd()
 end
 
+-- The path in the ![alt](path) under the cursor, or in the line's only one when the cursor
+-- is elsewhere on the line; nil when neither names one image.
+local function image_path_at_cursor()
+  local line = vim.api.nvim_get_current_line()
+  local col = vim.api.nvim_win_get_cursor(0)[2] + 1
+  local paths = {}
+  for first, path, after in line:gmatch "()!%[[^%]]*%]%((.-)%)()" do
+    if col >= first and col < after then
+      return path
+    end
+    paths[#paths + 1] = path
+  end
+  return #paths == 1 and paths[1] or nil
+end
+
+-- The other Markdown files that name an image, searched from root. nil and the reason when
+-- the search itself failed, which is not the same as finding none.
+---@return string[]? files, string? err
+local function other_notes_with(image, root, this_file)
+  local ok, res = pcall(function()
+    return vim
+      .system({ "rg", "--files-with-matches", "--fixed-strings", "--glob", "*.md", "--", image, root }, { text = true })
+      :wait()
+  end)
+  if not ok or res.code > 1 then
+    return nil, ok and vim.trim(res.stderr) or tostring(res)
+  end
+  return vim.tbl_filter(function(file)
+    return file ~= "" and vim.uv.fs_realpath(file) ~= vim.uv.fs_realpath(this_file)
+  end, vim.split(res.stdout, "\n"))
+end
+
 M.rename_image_under_cursor = function()
   local Snacks = _G.Snacks or require "snacks"
 
-  local function get_image_path()
-    local line = vim.api.nvim_get_current_line()
-    local image_pattern = "%[.-%]%((.-)%)"
-    local _, _, image_path = string.find(line, image_pattern)
-    return image_path
-  end
-
-  local image_path = get_image_path()
+  local image_path = image_path_at_cursor()
   if not image_path then
     vim.notify("No image found under the cursor", vim.log.levels.WARN)
     return
@@ -142,6 +167,21 @@ M.rename_image_under_cursor = function()
       return
     end
 
+    local this_file = vim.api.nvim_buf_get_name(0)
+    local in_vault = vault_main ~= "" and vim.startswith(this_file, vault_main .. "/")
+    local others, search_err = other_notes_with(
+      vim.fn.fnamemodify(absolute_image_path, ":t"),
+      in_vault and vault_main or find_project_root(),
+      this_file
+    )
+    if not others then
+      vim.notify("Image not renamed: could not look for other notes that use it: " .. search_err, vim.log.levels.ERROR)
+      return
+    elseif #others > 0 then
+      vim.notify("Image not renamed: other notes use it:\n" .. table.concat(others, "\n"), vim.log.levels.WARN)
+      return
+    end
+
     local new_absolute_path = dir .. "/" .. new_name .. "." .. ext
     if vim.fn.filereadable(new_absolute_path) == 1 then
       vim.notify("File already exists: " .. new_absolute_path, vim.log.levels.ERROR)
@@ -165,8 +205,11 @@ M.rename_image_under_cursor = function()
           local path_prefix = path:match ".*/" or ""
           local old_markdown = "![" .. alt .. "](" .. path .. ")"
           local new_markdown = "![" .. new_name .. "](" .. path_prefix .. new_filename .. ")"
-          local updated = line:gsub(vim.pesc(old_markdown), new_markdown)
-          vim.api.nvim_buf_set_lines(0, i, i + 1, false, { updated })
+          -- A function, because gsub reads % in a replacement string as a capture.
+          line = line:gsub(vim.pesc(old_markdown), function()
+            return new_markdown
+          end)
+          vim.api.nvim_buf_set_lines(0, i, i + 1, false, { line })
         end
       end
     end
@@ -182,20 +225,19 @@ M.rename_image_under_cursor = function()
       end, 1000)
     end
 
-    vim.cmd "update"
+    local saved, save_err = pcall(vim.cmd, "update")
+    if not saved then
+      os.rename(new_absolute_path, absolute_image_path)
+      vim.cmd "silent undo"
+      vim.notify("Image not renamed: this note cannot be saved: " .. tostring(save_err), vim.log.levels.ERROR)
+      return
+    end
     vim.notify("Renamed image, alt text, and updated references", vim.log.levels.INFO)
   end)
 end
 
 M.delete_image_under_cursor = function()
-  local function get_image_path()
-    local line = vim.api.nvim_get_current_line()
-    local image_pattern = "%[.-%]%((.-)%)"
-    local _, _, image_path = string.find(line, image_pattern)
-    return image_path
-  end
-
-  local image_path = get_image_path()
+  local image_path = image_path_at_cursor()
   if not image_path then
     vim.notify("No image found under the cursor", vim.log.levels.WARN)
     return
@@ -218,25 +260,28 @@ M.delete_image_under_cursor = function()
   local project_relative_path = absolute_image_path:sub(#project_root + 2)
 
   vim.ui.select({ "No", "Yes" }, {
-    prompt = "Deleting file:\n" .. project_relative_path .. "\n\n- Are you sure?",
+    prompt = "Moving to Trash:\n" .. project_relative_path .. "\n\n- Are you sure?",
   }, function(choice)
     if choice ~= "Yes" then
       vim.notify("Deletion cancelled", vim.log.levels.INFO)
       return
     end
 
-    local ok, err = os.remove(absolute_image_path)
-    if not ok then
-      vim.notify("Failed to delete file: " .. err, vim.log.levels.ERROR)
-      return
-    end
+    local buf, row = vim.api.nvim_get_current_buf(), vim.api.nvim_win_get_cursor(0)[1] - 1
+    require("utils.trash").put(absolute_image_path, function(err)
+      if err then
+        vim.notify("Could not trash " .. project_relative_path .. ": " .. err, vim.log.levels.ERROR)
+        return
+      end
+      vim.notify("Moved to trash: " .. project_relative_path, vim.log.levels.INFO)
 
-    vim.notify("Deleted file: " .. project_relative_path, vim.log.levels.INFO)
-
-    -- Remove reference from line
-    local line = vim.api.nvim_get_current_line()
-    local updated_line = line:gsub(vim.pesc(image_path), "", 1)
-    vim.api.nvim_set_current_line(updated_line)
+      -- Remove the reference, unless the line changed while the file was moved.
+      local line = vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+      if line then
+        local updated = line:gsub(vim.pesc("(" .. image_path .. ")"), "()", 1)
+        vim.api.nvim_buf_set_lines(buf, row, row + 1, false, { updated })
+      end
+    end)
   end)
 end
 
@@ -294,6 +339,11 @@ end
 -- vim.paste so that a paste on the command line skips it and goes to the vim.paste it
 -- replaced, and so that elsewhere its warnings are dropped for the paste's duration;
 -- its errors, and :PasteImage's warnings, still show. Call once, after img-clip loads.
+--
+-- img-clip also puts the pasted text between single quotes in a shell command, so a quote in
+-- it ends the argument and the shell runs what follows: such text is never an image here. And
+-- it asks the host of a URL with no file extension what it holds, while the editor waits:
+-- each curl gets a time limit.
 M.quiet_img_clip_paste = function()
   local img_clip_paste = vim.paste
   local original ---@type fun(lines: string[], phase: integer): boolean?
@@ -308,6 +358,18 @@ M.quiet_img_clip_paste = function()
     end
   end
   local util = require "img-clip.util"
+  for _, name in ipairs { "is_image_url", "is_image_path" } do
+    local is_image = util[name]
+    util[name] = function(str)
+      return not str:find("'", 1, true) and is_image(str)
+    end
+  end
+  local execute = util.execute
+  util.execute = function(cmd, ...)
+    -- -I asks for the headers alone; the other call downloads the image.
+    cmd = cmd:gsub("^curl ", cmd:find " %-I " and "curl --max-time 2 " or "curl --max-time 30 ")
+    return execute(cmd, ...)
+  end
   ---@diagnostic disable-next-line: duplicate-set-field -- replacing vim.paste is the point
   vim.paste = function(lines, phase)
     if original and vim.fn.mode():sub(1, 1) == "c" then

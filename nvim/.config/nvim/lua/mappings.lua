@@ -34,6 +34,7 @@ map({ "n", "v" }, "U", "<C-r>", { desc = "Redo" })
 
 ---- nvchad theme switcher
 map("n", "<leader>v", function()
+  require("utils.theme").use_safe_replace()
   require("nvchad.themes").open()
 end, { desc = "Theme switcher" })
 
@@ -127,7 +128,11 @@ map("n", "<leader>f%", function()
         return
       end
 
-      vim.cmd(string.format("%%s/%s/%s/g", pattern, input2))
+      -- "/" ends each part of :s, so one typed as text is escaped.
+      local ok, err = pcall(vim.cmd, ("%%s/%s/%s/g"):format(vim.fn.escape(pattern, "/"), vim.fn.escape(input2, "/")))
+      if not ok then
+        vim.notify("Substitution failed: " .. tostring(err), vim.log.levels.ERROR)
+      end
       vim.defer_fn(function()
         vim.fn.matchdelete(match_id)
       end, 300)
@@ -152,27 +157,30 @@ vim.keymap.set("n", "<leader>fd", function()
       return
     end
 
-    vim.fn.jobstart({ "trash", file }, {
-      on_exit = function()
-        vim.notify("Moved to trash: " .. project_relative_path, vim.log.levels.INFO)
-        -- outline.nvim loads on :Outline, so before that OutlineClose is not a command.
-        if vim.fn.exists ":OutlineClose" == 2 then
-          vim.cmd "OutlineClose"
-        end
-        if not vim.api.nvim_buf_is_valid(buf) then
-          return
-        end
-        -- The file is gone, so unsaved edits have nowhere to go: drop them rather than
-        -- let close_buffer's confirm prompt ask to save a trashed file.
-        vim.bo[buf].modified = false
-        if vim.api.nvim_get_current_buf() == buf then
-          -- Like <leader>x: the window moves to the next buffer instead of closing.
-          require("nvchad.tabufline").close_buffer(buf)
-        else
-          vim.api.nvim_buf_delete(buf, { force = true })
-        end
-      end,
-    })
+    require("utils.trash").put(file, function(err)
+      if err then
+        -- The file is still there, and the buffer may hold the only copy of its edits.
+        vim.notify("Could not trash " .. project_relative_path .. ": " .. err, vim.log.levels.ERROR)
+        return
+      end
+      vim.notify("Moved to trash: " .. project_relative_path, vim.log.levels.INFO)
+      -- outline.nvim loads on :Outline, so before that OutlineClose is not a command.
+      if vim.fn.exists ":OutlineClose" == 2 then
+        vim.cmd "OutlineClose"
+      end
+      if not vim.api.nvim_buf_is_valid(buf) then
+        return
+      end
+      -- The file is gone, so unsaved edits have nowhere to go: drop them rather than
+      -- let close_buffer's confirm prompt ask to save a trashed file.
+      vim.bo[buf].modified = false
+      if vim.api.nvim_get_current_buf() == buf then
+        -- Like <leader>x: the window moves to the next buffer instead of closing.
+        require("nvchad.tabufline").close_buffer(buf)
+      else
+        vim.api.nvim_buf_delete(buf, { force = true })
+      end
+    end)
   end)
 end, { desc = "Delete file" })
 
@@ -197,7 +205,17 @@ map("n", "\\M", toggles.mini_map_focus, { desc = "Focus 'mini map'" })
 map("n", "\\f", toggles.folds, { desc = "Toggle 'folds'" })
 map("n", "\\o", "<cmd>Outline!<cr>", { desc = "Toggle 'outline'" })
 
-map("n", "<leader>-a", "<Cmd>lua MiniSessions.write(vim.fn.input('Session Name > '))<CR>", { desc = "Add a session" })
+map("n", "<leader>-a", function()
+  local name = vim.fn.input "Session Name > "
+  if name == "" then
+    return
+  end
+  if MiniSessions.detected[name] then
+    vim.notify(("Session '%s' already exists; <leader>-u updates it"):format(name), vim.log.levels.WARN)
+    return
+  end
+  MiniSessions.write(name)
+end, { desc = "Add a session" })
 map("n", "<leader>-d", "<Cmd>lua MiniSessions.select('delete')<CR>", { desc = "Delete a session" })
 map("n", "<leader>-s", "<Cmd>lua MiniSessions.select()<CR>", { desc = "Select a session" })
 map("n", "<leader>-u", "<Cmd>lua MiniSessions.select('write')<CR>", { desc = "Update a session" })

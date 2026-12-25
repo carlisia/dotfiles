@@ -1,0 +1,5 @@
+#!/bin/sh
+# Moves files into $TEST_DIR/Trash, or fails as macOS trash does while $TEST_DIR/trash-fails exists.
+[ ! -e "$TEST_DIR/trash-fails" ] || { echo "trash: $1 couldn't be moved" >&2; exit 5; }
+mkdir -p "$TEST_DIR/Trash"
+mv "$@" "$TEST_DIR/Trash/"

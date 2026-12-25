@@ -103,7 +103,13 @@ map("n", "<leader>bl", function()
 end, { desc = "Send to -->" })
 
 map("n", "<leader>bn", "<cmd>enew<CR>", { desc = "buffer new" })
-map("n", "<leader>bt", ":b#<CR>", { desc = "Toggle buffers" })
+map("n", "<leader>bt", function()
+  local ok, err = pcall(vim.cmd.buffer, "#")
+  if not ok then
+    local none = err:find "E23:" or err:find "E8[456]:"
+    vim.notify(none and "No other file to go to" or err:gsub("^.-(E%d+:)", "%1"), vim.log.levels.WARN)
+  end
+end, { desc = "Toggle buffers" })
 map("n", "<leader>fs", "<cmd>normal! ggVG<CR>", { desc = "Select all" })
 map("n", "<leader>fy", ":%y+<CR>", { desc = "Yank all" })
 map("n", "<leader>fp", 'gg"_dG"+P', { desc = "Replace all" })
@@ -140,17 +146,24 @@ map("n", "<leader>f%", function()
     end
     pattern = input1
 
+    local valid, line = pcall(vim.fn.search, pattern, "nw")
+    if not valid or line == 0 then
+      vim.notify(("%s: %s"):format(valid and "Not in this file" or "Not a valid pattern", pattern), vim.log.levels.WARN)
+      return
+    end
     local match_id = vim.fn.matchadd("IncSearch", pattern)
 
-    vim.ui.input({ prompt = "Replace with: " }, function(input2)
-      if not input2 or input2 == "" then
+    vim.ui.input({ prompt = "Replace with (empty removes it): " }, function(input2)
+      if not input2 then
         vim.notify("Substitution cancelled", vim.log.levels.INFO)
         vim.fn.matchdelete(match_id)
         return
       end
 
       -- "/" ends each part of :s, so one typed as text is escaped.
+      local view = vim.fn.winsaveview()
       local ok, err = pcall(vim.cmd, ("%%s/%s/%s/g"):format(vim.fn.escape(pattern, "/"), vim.fn.escape(input2, "/")))
+      vim.fn.winrestview(view)
       if not ok then
         vim.notify("Substitution failed: " .. tostring(err), vim.log.levels.ERROR)
       end

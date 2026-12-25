@@ -21,6 +21,38 @@ T.run {
     end,
   },
   {
+    "substitution with nothing removes, asks no second question for a word not there, and stays put",
+    function()
+      vim.cmd.enew()
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one sum", "two", "three sum" })
+      vim.api.nvim_win_set_cursor(0, { 2, 1 })
+      local answers, asked = {}, 0
+      vim.ui.input = function(_, done)
+        asked = asked + 1
+        done(answers[asked])
+      end
+      answers = { "zebra", "x" }
+      T.keys "<leader>f%"
+      assert(asked == 1 and T.said "Not in this file: zebra", asked)
+      answers, asked = { " sum", "" }, 0
+      T.keys "<leader>f%"
+      T.wait(500)
+      assert(T.lines() == "one\ntwo\nthree", T.lines())
+      assert(vim.api.nvim_win_get_cursor(0)[1] == 2, "the cursor moved")
+      answers, asked = { "one" }, 0
+      T.keys "<leader>f%"
+      assert(T.lines() == "one\ntwo\nthree" and #vim.fn.getmatches() == 0, T.lines())
+    end,
+  },
+  {
+    "going to the other buffer with none open says so",
+    function()
+      vim.cmd "%bwipeout!"
+      T.keys "<leader>bt"
+      assert(T.said "No other file to go to")
+    end,
+  },
+  {
     "a restart stopped by unsaved text leaves the open session open",
     function()
       vim.cmd.edit(T.dir .. "/work/one.txt")

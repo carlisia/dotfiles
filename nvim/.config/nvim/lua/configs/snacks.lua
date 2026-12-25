@@ -23,6 +23,7 @@ local gh_projects = vim.env.PROJECTS or ""
 gh_projects = vim.fs.normalize(gh_projects):gsub("/$", "")
 
 local excluded = require("configs.obsidian").exclude
+local text_search = require "utils.text_search"
 
 -- Homebrew's mmdc, which snacks.image runs to render mermaid blocks, ships without a
 -- browser and fails to find one on its own; point its puppeteer at the installed Chrome.
@@ -95,6 +96,20 @@ local function open_at_change(picker, item, action)
   Snacks.picker.actions.jump(picker, item, action)
 end
 
+-- Opens the chosen file, at the line typed after its name ("cart.go:4") also when the file is
+-- open already. With no file the picker stays, with what was typed.
+local function open_named(picker, item, action)
+  if not item then
+    vim.notify("Nothing found", vim.log.levels.WARN)
+    return
+  end
+  local typed = picker.matcher.file
+  if typed then
+    item.pos = typed.pos
+  end
+  Snacks.picker.actions.jump(picker, item, action)
+end
+
 local root_patterns = {
   ".git",
   "go.mod",
@@ -110,16 +125,12 @@ vim.g.root_spec = { root_patterns, "lsp", "cwd" }
 -- check later if better solution appears to filter
 -- out excluded directories & files inside excluded directories:
 local function filter_fn(item)
-  local function is_excluded(file)
-    for _, pattern in ipairs(excluded) do
-      if string.match(file, pattern) then
-        return true
-      end
+  for part in vim.gsplit(item.file or "", "/", { plain = true }) do
+    if vim.list_contains(excluded, part) then
+      return false
     end
-    return false
   end
-
-  return not is_excluded(item.file)
+  return true
 end
 
 -- Order names the way `eza` and `ls -a` list them: one case-insensitive natural sort
@@ -328,7 +339,9 @@ M.opts = {
         hidden = true,
         exclude = excluded,
       },
-      grep_buffers = { ignored = true, hidden = true },
+      grep_buffers = { ignored = true, hidden = true, finder = text_search.finder },
+      smart = { confirm = open_named },
+      buffers = { filter = { cwd = false } }, -- every open file, as in the bar
       git_log_file = commit_list,
       git_log_line = commit_list,
       git_status = { confirm = open_at_change },
@@ -339,8 +352,17 @@ M.opts = {
           Snacks.picker.actions.git_stash_apply(picker, item)
         end,
       },
-      -- grep = { ignored = true, hidden = true },
-      -- grep_word = { ignored = true, hidden = true },
+      grep = vim.tbl_extend("error", {
+        finder = text_search.finder,
+        exclude = excluded,
+        ignored = false, -- Alt-i adds the files that git ignores
+        confirm = text_search.open,
+      }, text_search.in_order),
+      grep_word = vim.tbl_extend("error", {
+        exclude = excluded,
+        ignored = false, -- Alt-i adds the files that git ignores
+        confirm = text_search.open,
+      }, text_search.in_order),
       explorer = {
         debug = { scores = false }, -- show scores in the list
         layout = {
@@ -479,6 +501,8 @@ M.opts = {
           ["<S-Right>"] = { "preview_scroll_right", mode = { "i", "n" } },
 
           ["<c-h>"] = { "edit_split", mode = { "i", "n" } },
+          -- Left to Neovim, which clears what was typed. Ctrl-d and the arrows move the list.
+          ["<c-u>"] = false,
         },
       },
     },

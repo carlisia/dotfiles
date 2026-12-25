@@ -12,6 +12,7 @@ rex.bind("cmd+c", "pane.copy")
 rex.bind("cmd+v", "pane.paste")
 
 -- Tabs
+rex.bind("cmd+r", "client.tab.rename")
 rex.bind("shift+cmd+h", "client.tab.previous")
 rex.bind("shift+cmd+l", "client.tab.next")
 rex.bind("alt+cmd+left", "client.tab.previous")
@@ -30,30 +31,40 @@ rex.bind("alt+7", "client.tab.goto", { index = 7 })
 rex.bind("alt+8", "client.tab.goto", { index = 8 })
 rex.bind("alt+9", "client.tab.goto", { index = 9 })
 
--- cmd+j, then a letter, goes to the tab that labels.lua gave that letter.
+-- cmd+j, then a letter, goes to the tab that labels.lua gave that letter. From the command
+-- palette, which passes no letter, the action lists the tabs, also those past Z.
 rex.action{
   name = "goto_tab_letter",
   title = "Go to Tab by Letter",
-  args = { letter = "string" },
+  args = { letter = "string?" },
   run = function(ctx, args)
-    local letter = args.letter:upper()
     local view, err = rex.session.view{}
     if not view then error(err, 0) end
-    for _, window in ipairs(view.windows) do
-      if window.label:match("^(%u+) %- ") == letter then
-        -- By ID, because client.tab.goto counts positions and the Activity view has its own.
-        rex.client.queue("session.select", {
-          session_id = view.session_id,
-          window_id = window.window_id,
-        })
-        return
+    local target
+    if args.letter then
+      local letter = args.letter:upper()
+      for _, window in ipairs(view.windows) do
+        if window.label:match("^(%u+) %- ") == letter then target = window.window_id end
       end
+      if not target then error("no tab " .. letter, 0) end
+    else
+      local tabs = {}
+      for _, window in ipairs(view.windows) do
+        table.insert(tabs, { id = window.window_id, title = window.label })
+      end
+      local why, detail
+      target, why, detail = rex.ui.pick{ title = "Go to Tab", items = tabs }
+      if why == "cancelled" then return end
+      if not target then error("cannot list the tabs: " .. (detail or why), 0) end
     end
-    error("no tab " .. letter, 0)
+    -- By ID, because client.tab.goto counts positions and the Activity view has its own.
+    rex.client.queue("session.select", { session_id = view.session_id, window_id = target })
   end,
 }
 for letter in ("abcdefghijklmnopqrstuvwxyz"):gmatch(".") do
   rex.bind("cmd+j>" .. letter, "goto_tab_letter", { letter = letter })
+  -- The same with cmd still down, which a quick hand does.
+  rex.bind("cmd+j>cmd+" .. letter, "goto_tab_letter", { letter = letter })
 end
 
 -- Panes
@@ -99,6 +110,37 @@ rex.action{
   end,
 }
 rex.bind("cmd+b", "proj_board")
+
+-- Runs labels.lua again after a change to it, or for the first time. It answers once the script
+-- is up, and otherwise fails with what the script said.
+rex.action{
+  name = "restart_labels",
+  title = "Restart Tab Labels",
+  run = function()
+    local r, err = rex.exec({ "/bin/sh", "-c", [[
+      agent=com.carlisia.rex-labels
+      log="$HOME/Library/Logs/rex-labels.log"
+      echo "restart $$" >>"$log"
+      launchctl kickstart -k "gui/$(id -u)/$agent" 2>/dev/null ||
+        launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/$agent.plist" || exit
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.5
+        # The script that is being replaced says "Error: interrupted" as it ends.
+        said=$(awk -v mark="restart $$" 'seen; $0 == mark { seen = 1 }' "$log" |
+          grep -vx "Error: interrupted")
+        case $said in
+          *"Ctrl-C to stop"*) exit 0 ;;
+          *Error:*) echo "$said" | grep Error: >&2; exit 1 ;;
+        esac
+      done
+      echo "the labels script did not start in 5 seconds; see $log" >&2
+      exit 1
+    ]] }, { timeout = 15 })
+    if not r then error(err, 0) end
+    if r.timed_out then error("launchctl did not answer in 15 seconds", 0) end
+    if r.code ~= 0 then error((r.stderr:gsub("%s+$", "")), 0) end
+  end,
+}
 
 -- Neovim maps Option+arrows to window focus, so the terminal must receive the real keys.
 rex.unbind("alt+left")

@@ -268,6 +268,7 @@ local function refresh(session_id)
     end
     for _, layer in ipairs(window.layers or {}) do
       for _, block in ipairs(layer.blocks or {}) do
+        if block.block_id == tab.focus then tab.floating = layer.kind == "floating" end
         if block.creator_name == TERMINAL then
           table.insert(tab.panes, { id = block.block_id, label = block.label, block = block })
         end
@@ -297,6 +298,10 @@ local function refresh(session_id)
       elseif is_default_block_label(pane.block) then
         if chosen.panes[pane.id] then chosen.panes[pane.id], dirty = nil, true end
       elseif not owner or not ours(pane.id, pane.label) then
+        -- Only this pane's own prefix is not part of the name: "V2 - rollout" is one whole.
+        local tab_slot = known and slots[known.tab]
+        local own_prefix = tab_slot and owner == letters(tab_slot) and tonumber(number) == known.slot
+        if known and not own_prefix then topic = nil end
         topic = topic or pane.label
         chosen.panes[pane.id] = topic ~= "" and { topic = topic, pid = agent and agent.pid } or nil
         dirty = true
@@ -344,8 +349,11 @@ local function refresh(session_id)
     end
 
     -- An agent's topic says more than the shell beside it, so focus decides only without one.
+    -- A floating pane is a visitor: the tab keeps its topic while one has the focus.
     local topic = chosen.tabs[tab.id]
-    if not topic and not tab.unsure then topic = tab.newest_topic or tab.focused_topic end
+    if not topic and not tab.unsure then
+      topic = tab.newest_topic or tab.floating and tab.shown or tab.focused_topic
+    end
     topic = topic or tab.shown
     if topic then
       local label = fit(letter .. " - " .. topic)

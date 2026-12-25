@@ -76,6 +76,13 @@ Rex passes `Opt-Left` / `Opt-Right` to the program in the pane _(custom)_, so th
 | --------------------- | ----------- |
 | File explorer, toggle | `Cmd-Opt-b` |
 
+### Rex
+
+| Do this                          | Keys          |
+| -------------------------------- | ------------- |
+| Project board, toggle _(custom)_ | `Cmd-b`       |
+| New floating pane _(custom)_     | `Cmd-Shift-f` |
+
 ## Yazi
 
 | Do this                          | Keys         |
@@ -166,10 +173,12 @@ cmux handles its own shortcuts before the terminal sees the key, so these Ghostt
 | Next / previous tab _(custom)_       | `Cmd-Shift-l` / `Cmd-Shift-h`        |
 | Next / previous tab                  | `Cmd-Shift-]` / `Cmd-Shift-[`        |
 | Tab N _(custom)_                     | `Opt-1` ... `Opt-9`                  |
+| Tab by its letter _(custom)_         | `Cmd-j`, then the letter             |
 | Tab 1 to 8 / last tab                | `Cmd-1` ... `Cmd-8` / `Cmd-9`        |
 | Move the tab left / right _(custom)_ | `Cmd-Shift-Left` / `Cmd-Shift-Right` |
 | Move the tab left / right _(custom)_ | `Cmd-Shift-,` / `Cmd-Shift-.`        |
 | New / close tab                      | `Cmd-t` / `Cmd-Opt-w`                |
+| Rename tab _(custom)_                | `Cmd-r`                              |
 | Mark the tab unread or read          | `Cmd-Opt-u`                          |
 
 ### Sessions and windows
@@ -201,8 +210,8 @@ cmux handles its own shortcuts before the terminal sees the key, so these Ghostt
 | `Cmd-[` / `Cmd-]`   | Back / forward through focus history | Previous / next pane             |
 | `Cmd-1` ... `Cmd-9` | Workspace N                          | Tab 1 to 8, then the last tab    |
 | `Cmd-p`             | Go to a workspace by name            | Tree of sessions, tabs and panes |
-| `Cmd-r`             | Rename surface                       | Refresh the session list         |
 | `Cmd-Shift-r`       | Rename workspace                     | Reload the config                |
 | `Cmd-Shift-w`       | Close workspace                      | Close window                     |
 | `Cmd-Shift-u`       | Jump to the next unread              | Install a waiting update         |
 | `Cmd-Opt-f`         | Search all surfaces                  | Tab filter                       |
+| `Cmd-Shift-f`       | Search a directory                   | New floating pane                |

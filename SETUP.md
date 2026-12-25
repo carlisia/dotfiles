@@ -123,21 +123,27 @@ After stowing, cmux picks up `~/.config/cmux/cmux.json` on next launch.
 
 ### Rex
 
+Download from: <https://www.superlogical.com/rex/download>
+
 Docs: <https://www.superlogical.com/rex/docs>
 
 After stowing or making changes to `~/.config/rex/init.lua`, apply them with Reload Config in Rex or `rex config reload`.
 
-`~/.config/rex/labels.lua` labels tabs `A - topic` and panes `A1 - topic`. It runs as a launch agent. Load it once after stowing:
+`~/.config/rex/labels.lua` labels tabs `A - topic` and panes `A1 - topic`. It runs as a launch agent. Start it once after stowing, and again after changing the script, with Restart Tab Labels in the command palette or in a Rex terminal:
 
 ```bash
-launchctl bootstrap gui/(id -u) ~/Library/LaunchAgents/com.carlisia.rex-labels.plist
+rex do restart_labels
 ```
 
-Restart it after changing the script; its log is `~/Library/Logs/rex-labels.log`:
+It says what is wrong when the script does not start. The log is `~/Library/Logs/rex-labels.log`.
+
+launchd keeps its own copy of the agent's plist, so after changing that file unload the agent first, then start it as above:
 
 ```bash
-launchctl kickstart -k gui/(id -u)/com.carlisia.rex-labels
+launchctl bootout "gui/$(id -u)/com.carlisia.rex-labels"
 ```
+
+`Cmd-b` shows the project board, which needs [proj](https://github.com/carlisia/proj) at `~/code/bin/proj`.
 
 Rename a tab or pane to pin its topic, and clear the name to go back to the automatic one. In a Claude Code pane, the `rex-topic.py` hook in claudefiles sets the topic from your latest prompt.
 
@@ -309,6 +315,7 @@ stow k9s -t $HOME
 # Mac apps
 stow karabiner -t $HOME
 stow cmux -t $HOME
+mkdir -p ~/Library/LaunchAgents # or stow links all of it to the repo
 stow rex -t $HOME
 
 stow markin -t $HOME

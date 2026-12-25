@@ -21,7 +21,13 @@ local function view(session)
       table.insert(blocks, block)
     end
     local window = { window_id = tab.id, label = R.labels[tab.id], focused_block_id = tab.panes[1] }
-    window.layers = { { blocks = blocks } }
+    window.layers = { { kind = "tiled", blocks = blocks } }
+    if tab.floating then
+      local block = { block_id = tab.floating, label = R.labels[tab.floating] }
+      block.creator_name, block.flavor = "com.superlogical.terminal", "com.superlogical.terminal.shell"
+      table.insert(window.layers, { kind = "floating", blocks = { block } })
+      window.focused_block_id = tab.floating
+    end
     table.insert(out.windows, window)
   end
   return out
@@ -416,6 +422,42 @@ local tests = {
       restart()
       pins_hold()
       same(0, #R.log)
+    end,
+  },
+  {
+    "a floating pane with the focus does not name the tab",
+    function()
+      start_rex()
+      R.sessions = { s1 = { { id = "w1", panes = { "p1" } } } }
+      R.labels = { w1 = "Window 1", p1 = "shell", p2 = "Projects" }
+      R.process = { p1 = shell "one", p2 = shell "board" }
+      start_labels()
+      run(1)
+      R.sessions.s1[1].floating = "p2"
+      event()
+      same("A2 - Projects", R.labels.p2)
+      same("A - one", R.labels.w1)
+      R.sessions.s1[1].floating = nil
+      R.process.p1 = shell "two"
+      event()
+      same("A - two", R.labels.w1)
+    end,
+  },
+  {
+    "a chosen name that looks like a prefix is kept whole, and the pane's own prefix is not doubled",
+    function()
+      pinned()
+      for name, want in pairs {
+        ["V2 - rollout"] = "A1 - V2 - rollout",
+        ["Q4 - plan"] = "A1 - Q4 - plan",
+        ["A1 - Fixed"] = "A1 - Fixed",
+      } do
+        R.labels.p1 = name
+        event()
+        same(want, R.labels.p1)
+        restart()
+        same(want, R.labels.p1)
+      end
     end,
   },
   {

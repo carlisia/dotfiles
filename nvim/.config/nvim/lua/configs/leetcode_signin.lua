@@ -5,7 +5,8 @@
 -- * an "Import cookie from browser" button (key `i`) on the same page and
 --   a :LeetCookieImport [browser] command, both running scripts/leetcode-cookie.py to
 --   read the cookie from a local browser and handing it to the plugin's cookie.set;
--- * the manual "how to get the cookie" steps, drawn under the buttons.
+-- * the manual "how to get the cookie" steps, drawn under the buttons;
+-- * a pointer to the import in the error for a cookie that has expired.
 --
 -- The page is the module "leetcode-ui.group.page.signin", built once when first
 -- required and cached by Lua, so changing it after setup() changes what the menu
@@ -130,6 +131,39 @@ local function extend_page()
   page:insert(help)
 end
 
+local waiting
+
+--- Runs an Ex command when LeetCode next signs in. A later call replaces an earlier one.
+---@param command string
+function M.once_signed_in(command)
+  waiting = command
+end
+
+local function run_waiting()
+  local cmd = require "leetcode.command"
+  local start = assert(cmd.start_user_session)
+  function cmd.start_user_session()
+    start()
+    local command = waiting
+    waiting = nil
+    if command then
+      vim.cmd(command)
+    end
+  end
+end
+
+local function explain_expired()
+  local api = require "leetcode.api.utils"
+  local check = assert(api.check_err)
+  function api.check_err(err)
+    err = check(err)
+    if err and (err.status == 401 or err.status == 403) then
+      err.msg = err.msg .. ". <leader>Lk signs in again with the cookie from " .. M.browser
+    end
+    return err
+  end
+end
+
 ---@param opts? { browser?: string }
 function M.setup(opts)
   M.browser = (opts and opts.browser) or M.browser
@@ -148,6 +182,7 @@ function M.setup(opts)
   if not ok then
     vim.notify("leetcode sign-in page not extended: " .. tostring(err), vim.log.levels.WARN)
   end
+  require "configs.leetcode_extend"("sign-in", { run_waiting, explain_expired })
 end
 
 return M

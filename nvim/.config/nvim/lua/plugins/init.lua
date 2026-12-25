@@ -416,6 +416,10 @@ return {
       require("configs.leetcode_editor").setup()
       require("configs.leetcode_console").setup()
       require("configs.leetcode_offline").setup()
+      require("configs.leetcode_spinner").setup()
+      require("configs.leetcode_info").setup()
+      require("configs.leetcode_daily").setup()
+      require("configs.leetcode_last_submission").setup()
     end,
   },
   --- Tools

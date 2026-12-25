@@ -240,10 +240,14 @@ map("n", "<leader>-p", "<Cmd>lua MiniSessions.read(MiniSessions.get_latest())<CR
 
 ---- LeetCode
 -- :Leet takes no subcommand until LeetCode is started, so any of these keys starts it first.
-local function leet(command)
+-- The ones that need no open problem then do their work as soon as it has signed in.
+local function leet(command, needs_problem)
   return function()
     if vim.api.nvim_get_commands({}).Leet.nargs == "0" then
       vim.cmd "Leet"
+      if needs_problem == false then
+        require("configs.leetcode_signin").once_signed_in("Leet " .. command)
+      end
       return
     end
     local ok, err = pcall(vim.cmd, "Leet " .. command)
@@ -258,8 +262,8 @@ map("n", "<leader>Lc", leet "console", { desc = "Console" })
 map("n", "<leader>Ld", leet "desc", { desc = "Toggle description" })
 map("n", "<leader>Lh", leet "hints", { desc = "Hints" })
 map("n", "<leader>Li", leet "info", { desc = "Question info" })
-map("n", "<leader>Ll", leet "list", { desc = "List problems" })
-map("n", "<leader>Lq", leet "daily", { desc = "Question of the day" })
+map("n", "<leader>Ll", leet("list", false), { desc = "List problems" })
+map("n", "<leader>Lq", leet("daily", false), { desc = "Question of the day" })
 map("n", "<leader>Lm", leet "menu", { desc = "Menu" })
 map("n", "<leader>Lb", leet "last_submit", { desc = "Bring back last submission" })
 map("n", "<leader>LR", leet "reset", { desc = "Reset to starter code" })

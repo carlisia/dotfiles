@@ -233,6 +233,170 @@ T.run {
     end,
   },
   {
+    "the hints window lists the hints, shows each one whole and keeps wrapping",
+    function()
+      local question = open "12"
+      question.q.hints = { "First half.<br><br>Second half.", "<p>One.</p>\n\n<p>Two.</p>" }
+      question.q.similar = {}
+      question.q.topic_tags = {}
+      local info = require "leetcode-ui.popup.info"(question)
+      info:show()
+      assert(vim.fn.getline("."):find("1/2", 1, true), T.lines())
+      assert(not T.lines():find("half", 1, true), T.lines())
+      T.keys "<Tab>"
+      assert(T.lines():find "First half%.%s+Second half%.", T.lines())
+      T.keys "<Tab>"
+      assert(vim.fn.getline("."):find("2/2", 1, true) and T.lines():find "One%..*Two%.", T.lines())
+      T.keys "<Tab>"
+      assert(vim.fn.getline("."):find("2/2", 1, true), T.lines())
+      T.keys "<Esc>"
+      assert(vim.api.nvim_get_current_buf() == question.bufnr, "Esc left the window open")
+      info:show()
+      assert(vim.wo.wrap, "long hints are cut off")
+      info:hide()
+    end,
+  },
+  {
+    "a daily question newer than the saved list is found in a fresh one, with one notice",
+    function()
+      require("leetcode.config").setup()
+      require("leetcode.utils").exec_hooks "enter"
+      local config, api = require "leetcode.config", require "leetcode.api.problems"
+      local list, Question = require "leetcode.cache.problemlist", require "leetcode-ui.question"
+      local signed_in, today, all, mount = config.auth.is_signed_in, api.question_of_today, api.all, Question.mount
+      config.auth.is_signed_in = true
+      list.write { data = {} }
+      local opened, answer, asked = {}, nil, 0
+      api.question_of_today = function(cb)
+        asked, answer = asked + 1, cb
+      end
+      api.all = function(cb)
+        cb { { title_slug = "new-one", title = "New One", frontend_id = "9999", paid_only = false } }
+      end
+      Question.mount = function(self)
+        opened[#opened + 1] = self.cache.title_slug
+      end
+      vim.cmd "Leet daily"
+      vim.cmd "Leet daily"
+      T.wait(200)
+      local loading = T.said "Loading today's question"
+      answer { title_slug = "new-one" }
+      T.wait(1000, function()
+        return T.said "Today's question: 9999. New One"
+      end)
+      answer = nil
+      vim.cmd "Leet daily"
+      local again = answer ~= nil
+      answer(nil, { msg = "no network" })
+      T.wait(1000, function()
+        return T.said "no network"
+      end)
+      config.auth.is_signed_in, api.question_of_today, api.all, Question.mount = signed_in, today, all, mount
+      assert(loading and T.said "Today's question: 9999. New One", table.concat(T.notes, "\n"))
+      assert(vim.deep_equal(opened, { "new-one" }) and asked == 2 and again, vim.inspect { opened, asked, again })
+      assert(T.said "no network", table.concat(T.notes, "\n"))
+    end,
+  },
+  {
+    "the main menu opens the daily question, and a key pressed before LeetCode runs does its work",
+    function()
+      require("leetcode.config").setup()
+      require("leetcode.utils").exec_hooks "enter"
+      local names = {}
+      for _, item in ipairs(require("leetcode-ui.group.page.menu")._.items) do
+        if item.class and item.class.name == "LeetMenuButtons" then
+          for _, button in ipairs(item._.items) do
+            names[#names + 1] = button:content()
+          end
+        end
+      end
+      assert(names[2] and names[2]:find "Daily", vim.inspect(names))
+      local cmd = require "leetcode.command"
+      local page, ran = cmd.set_menu_page, 0
+      cmd.set_menu_page = function() end
+      local stats = require("leetcode.config").stats.update
+      require("leetcode.config").stats.update = function() end
+      vim.api.nvim_create_user_command("CountRuns", function()
+        ran = ran + 1
+      end, {})
+      require("configs.leetcode_signin").once_signed_in "CountRuns"
+      cmd.start_user_session()
+      cmd.start_user_session()
+      cmd.set_menu_page, require("leetcode.config").stats.update = page, stats
+      assert(ran == 1, ran)
+    end,
+  },
+  {
+    "the last submission replaces the code, but never what was typed while it loaded",
+    function()
+      local question = open "13"
+      local config, utils = require "leetcode.config", require "leetcode.utils"
+      local api = require "leetcode.api.question"
+      local signed_in, curr, latest = config.auth.is_signed_in, utils.curr_question, api.latest_submission
+      config.auth.is_signed_in = true
+      utils.curr_question = function()
+        return question
+      end
+      local answer
+      api.latest_submission = function(_, _, cb)
+        answer = cb
+      end
+      local sent = { code = "func depth() int {\r\n\treturn 1\r\n}\r\n" }
+      local function ask(change, res, err, said)
+        vim.cmd "Leet last_submit"
+        change()
+        answer(res, err)
+        T.wait(1000, function()
+          return T.said(said)
+        end)
+        assert(T.said(said), said .. " is not in\n" .. table.concat(T.notes, "\n"))
+      end
+      local function nothing() end
+      local ok, why = pcall(function()
+        ask(nothing, nil, { status = 404, msg = "x" }, "Nothing submitted in golang")
+        ask(function()
+          local row = question:editor_section_range("code").start_i
+          vim.api.nvim_buf_set_lines(question.bufnr, row, row, false, { "\t// typed meanwhile" })
+        end, sent, nil, "your code changed while it loaded")
+        assert(T.lines():find("// typed meanwhile", 1, true) and not T.lines():find("return 1", 1, true), T.lines())
+        ask(nothing, sent, nil, "Undo (u) returns the code you had")
+        assert(T.lines():find("func depth() int {\n\treturn 1\n}\n// @leet end", 1, true), T.lines())
+        local tick = vim.b[question.bufnr].changedtick
+        ask(nothing, sent, nil, "the same as your last submission")
+        assert(vim.b[question.bufnr].changedtick == tick, "the same code was written again")
+        vim.cmd "silent undo"
+        assert(T.lines():find("// typed meanwhile", 1, true), T.lines())
+      end)
+      config.auth.is_signed_in, utils.curr_question, api.latest_submission = signed_in, curr, latest
+      assert(ok, why)
+    end,
+  },
+  {
+    "a progress notice is one window from its first repeat, and an expired cookie names the way out",
+    function()
+      require("leetcode.config").setup()
+      require("leetcode.utils").exec_hooks "enter"
+      local ids, notify = {}, vim.notify
+      vim.notify = function(_, _, opts)
+        ids[#ids + 1] = opts.id or "none"
+        return opts.id
+      end
+      local spinner = require("leetcode.logger.spinner"):start("loading", "points")
+      for _ = 1, 4 do
+        spinner:replace()
+      end
+      spinner:success "loaded"
+      T.wait(200)
+      vim.notify = notify
+      local first = ids[1]
+      for _, id in ipairs(ids) do
+        assert(id == first and id ~= "none", vim.inspect(ids))
+      end
+      local err = require("leetcode.api.utils").check_err { status = 403 }
+      assert(err.msg:find("<leader>Lk", 1, true), err.msg)
+    end,
+  },
+  {
     "a number in the problem list finds the problem with that number first",
     function()
       local sorter = require("telescope.config").values.generic_sorter {}

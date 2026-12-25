@@ -373,6 +373,52 @@ local tests = {
     end,
   },
   {
+    "a tab shows the agent topic that changed last, also after a restart or a move",
+    function()
+      start_rex()
+      R.sessions = { s1 = { { id = "w1", panes = { "p1", "p2" } } }, s2 = {} }
+      R.labels = { w1 = "Window 1", p1 = "shell", p2 = "shell" }
+      R.process = { p1 = agent, p2 = vim.tbl_extend("force", agent, { pid = 8 }) }
+      start_labels()
+      run(1)
+      R.labels.p2 = "Two"
+      event()
+      R.labels.p1 = "One"
+      event()
+      same("A - One", R.labels.w1)
+      restart()
+      event()
+      same("A - One", R.labels.w1)
+      R.sessions.s2[1], R.sessions.s1 = R.sessions.s1[1], {}
+      for _, id in ipairs { "p1", "p2" } do
+        R.handlers.block_closed({}, { block_id = id })
+      end
+      R.handlers.window_closed({}, { window_id = "w1" })
+      run(1)
+      event "s2"
+      same("A - One", R.labels.w1)
+      R.labels.p2 = "Two again"
+      event "s2"
+      same("A - Two again", R.labels.w1)
+      R.sessions.s2 = {}
+      R.handlers.block_closed({}, { block_id = "p1" })
+      run(1)
+      assert(not table.concat(vim.fn.readfile(R.state)):find('"p1"', 1, true), "still saved")
+    end,
+  },
+  {
+    "a state file from before the order of agent topics was saved is used as it is",
+    function()
+      pinned()
+      local saved = vim.json.decode(table.concat(vim.fn.readfile(R.state)))
+      saved.agents = nil
+      vim.fn.writefile({ vim.json.encode(saved) }, R.state)
+      restart()
+      pins_hold()
+      same(0, #R.log)
+    end,
+  },
+  {
     "a directory name that Rex would refuse or trim still gives a label, and no chosen name",
     function()
       for _, dir in ipairs { "a\nb", "a\tb", "a\194\133b", "a b\194\160" } do

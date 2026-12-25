@@ -21,8 +21,8 @@ local SHELLS = { fish = true, zsh = true, bash = true, sh = true, login = true }
 local AGENTS = { claude = true, codex = true, opencode = true, amp = true, gemini = true }
 
 -- Chosen topics by ID: tabs[id] = topic, panes[id] = { topic =, pid = of the agent, if any }
-local chosen = { tabs = {}, panes = {} }
-local agent_topics = {} -- pane ID -> { topic =, seq = } as last seen, to find the newest
+-- agents[id] = { topic =, seq = }, chosen or not, as last seen: the highest seq is the newest.
+local chosen = { tabs = {}, panes = {}, agents = {} }
 local seq = 0
 
 local slots = {} -- tab ID -> letter index; pane ID -> { tab =, slot = }
@@ -63,6 +63,10 @@ local function is_pane_topic(value)
     and (value.pid == nil or type(value.pid) == "number")
 end
 
+local function is_agent_topic(value)
+  return type(value) == "table" and type(value.topic) == "string" and type(value.seq) == "number"
+end
+
 local function load_state()
   local file, err = io.open(STATE_FILE)
   if not file then
@@ -81,6 +85,12 @@ local function load_state()
   end
   for id, value in pairs(saved.panes) do
     if is_pane_topic(value) then chosen.panes[id] = value else dropped = dropped + 1 end
+  end
+  -- A file without them only loses the order, so it is not damaged.
+  for id, value in pairs(type(saved.agents) == "table" and saved.agents or {}) do
+    if is_agent_topic(value) then
+      chosen.agents[id], seq = value, math.max(seq, value.seq)
+    end
   end
   if dropped > 0 then
     set_aside(dropped .. " damaged topics, the rest are in use")
@@ -301,15 +311,15 @@ local function refresh(session_id)
       if not unknown then pane.topic = pick and pick.topic or own end
 
       if agent and pane.topic then
-        local last = agent_topics[pane.id]
+        local last = chosen.agents[pane.id]
         if not last or last.topic ~= pane.topic then
           seq = seq + 1
           last = { topic = pane.topic, seq = seq }
-          agent_topics[pane.id] = last
+          chosen.agents[pane.id], dirty = last, true
         end
         if not newest or last.seq > newest.seq then newest = last end
-      elseif not unknown then
-        agent_topics[pane.id] = nil
+      elseif not unknown and chosen.agents[pane.id] then
+        chosen.agents[pane.id], dirty = nil, true
       end
       if pane.id == tab.focus then tab.focused_topic = pane.topic end
     end
@@ -400,8 +410,8 @@ local function forget_closed()
   end
   local dirty = false
   for id in pairs(closed) do
-    if not open[id] and (chosen.tabs[id] or chosen.panes[id]) then
-      chosen.tabs[id], chosen.panes[id], dirty = nil, nil, true
+    if not open[id] then
+      chosen.tabs[id], chosen.panes[id], chosen.agents[id], dirty = nil, nil, nil, true
     end
   end
   closed = {}
@@ -411,7 +421,7 @@ end
 local forgetting
 local function on_closed(id)
   slots[id], written[id] = nil, nil
-  if not chosen.tabs[id] and not chosen.panes[id] then return end
+  if not chosen.tabs[id] and not chosen.panes[id] and not chosen.agents[id] then return end
   closed[id] = true
   forgetting = forgetting or rex.after(DELAY, function()
     forgetting = nil
@@ -420,7 +430,7 @@ local function on_closed(id)
 end
 
 rex.on("block_closed", function(_, ev)
-  titles[ev.block_id], agent_topics[ev.block_id] = nil, nil
+  titles[ev.block_id] = nil
   on_closed(ev.block_id)
 end)
 rex.on("window_closed", function(_, ev) on_closed(ev.window_id) end)

@@ -273,10 +273,10 @@ local hl_bgs = {
   light = { CursorLine = "#eef1f7", Visual = "#cfe0f5", Folded = "#e6e9f0" },
 }
 
--- mini.jump2d labels per theme type: a muted text color on a shade darker than the editor
+-- mini.jump2d labels per theme type: a soft text color on a shade darker than the editor
 -- background, in place of the plugin's bold white on black.
 local jump2d_spot = {
-  dark = { fg = "#9aa7b4", bg = "#141a25" },
+  dark = { fg = "#d0dae4", bg = "#141a25" },
   light = { fg = "#6b7280", bg = "#e4e6ea" },
 }
 

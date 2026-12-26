@@ -101,6 +101,19 @@ T.run {
     end,
   },
   {
+    "text over a month old is kept without a question once the file has changed, and newer text is asked about",
+    function()
+      for days, asked in pairs { [31] = 0, [29] = 1 } do
+        killed "mine"
+        local left = os.time() - days * 24 * 60 * 60
+        vim.uv.fs_utime(vim.fn.glob(vim.o.directory:gsub("//$", "") .. "/*.swp"), left, left)
+        open()
+        T.wait(2000)
+        assert(#T.asked == asked and swaps() == "swp", ("%d days: %d asked, left: %s"):format(days, #T.asked, swaps()))
+      end
+    end,
+  },
+  {
     "text that is in the file already is not asked about",
     function()
       killed "saved"

@@ -52,6 +52,13 @@ function M.find(buf)
   return found
 end
 
+-- Whether the text is over a month old and the file has changed since. The date of the file
+-- alone does not tell, because a git pull sets it too.
+local function is_outdated(path, name)
+  local left = vim.fn.getftime(path)
+  return vim.fn.getftime(name) > left and os.time() - left > 30 * 24 * 60 * 60
+end
+
 -- Reads the text of a swap file in a Neovim of its own, since :recover takes over a buffer.
 ---@param path string
 ---@param done fun(lines: string[]?)
@@ -174,6 +181,7 @@ end
 
 -- Offers what other Neovims left for the file in buf. Text that is in the file already needs
 -- no question. "Not now", or closing the question, puts off the file's other texts as well.
+-- Outdated text stays in its swap file, and is not asked about.
 ---@param buf integer
 function M.check(buf)
   if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= "" or not vim.bo[buf].swapfile then
@@ -188,7 +196,7 @@ function M.check(buf)
   end
   local batch = {}
   for _, path in ipairs(M.find(buf)) do
-    if not seen[path] then
+    if not seen[path] and not is_outdated(path, vim.api.nvim_buf_get_name(buf)) then
       seen[path] = true
       M.read(path, function(lines)
         if not lines then

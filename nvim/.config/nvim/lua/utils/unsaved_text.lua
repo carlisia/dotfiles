@@ -122,8 +122,13 @@ end
 ---@param buf integer
 ---@param path string
 ---@param lines string[]
+---@param batch { put_off: boolean? } shared by the texts found together for the file
 ---@param done fun()
-local function ask(buf, path, lines, done)
+local function ask(buf, path, lines, batch, done)
+  if batch.put_off then
+    done()
+    return
+  end
   local win = vim.fn.bufwinid(buf)
   if win == -1 then
     seen[path] = nil -- asked when the file is shown again
@@ -133,11 +138,7 @@ local function ask(buf, path, lines, done)
   local name = vim.api.nvim_buf_get_name(buf)
   local left = vim.fn.getftime(path)
   local since = vim.fn.getftime(name) > left and ", older than the file" or ""
-  local prompt = ("%s has unsaved text from a Neovim that died (%s%s)"):format(
-    vim.fs.basename(name),
-    os.date("%b %d %H:%M", left),
-    since
-  )
+  local prompt = ("%s has unsaved text from %s%s"):format(vim.fs.basename(name), os.date("%b %d %Y %H:%M", left), since)
   local choices = {
     { "Compare it with the file", compare },
     { "Put it in the file", put_back },
@@ -147,7 +148,12 @@ local function ask(buf, path, lines, done)
         throw_away(path)
       end,
     },
-    { "Not now", function() end },
+    {
+      "Not now",
+      function()
+        batch.put_off = true
+      end,
+    },
   }
   vim.ui.select(choices, {
     prompt = prompt,
@@ -159,13 +165,15 @@ local function ask(buf, path, lines, done)
       vim.api.nvim_win_call(win, function()
         choice[2](buf, lines, path)
       end)
+    elseif not choice then
+      batch.put_off = true
     end
     done()
   end)
 end
 
 -- Offers what other Neovims left for the file in buf. Text that is in the file already needs
--- no question.
+-- no question. "Not now", or closing the question, puts off the file's other texts as well.
 ---@param buf integer
 function M.check(buf)
   if not vim.api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= "" or not vim.bo[buf].swapfile then
@@ -178,6 +186,7 @@ function M.check(buf)
     end
     return
   end
+  local batch = {}
   for _, path in ipairs(M.find(buf)) do
     if not seen[path] then
       seen[path] = true
@@ -190,7 +199,7 @@ function M.check(buf)
           throw_away(path)
         else
           queue[#queue + 1] = function(done)
-            ask(buf, path, lines, done)
+            ask(buf, path, lines, batch, done)
           end
           next_question()
         end

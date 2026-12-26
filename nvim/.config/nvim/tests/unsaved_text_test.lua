@@ -89,6 +89,18 @@ T.run {
     end,
   },
   {
+    "not now puts off every text of the file, and keeps them",
+    function()
+      killed("first", "second")
+      open "Not now"
+      T.wait(5000, function()
+        return #T.asked == 1
+      end)
+      T.wait(1500)
+      assert(#T.asked == 1 and swaps() == "swo swp", #T.asked .. " asked, left: " .. swaps())
+    end,
+  },
+  {
     "text that is in the file already is not asked about",
     function()
       killed "saved"

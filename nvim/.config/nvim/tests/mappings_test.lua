@@ -163,6 +163,25 @@ T.run {
       T.wait(200)
       assert(vim.fn.getqflist({ title = 0 }).title == "grep", vim.fn.getqflist({ title = 0 }).title)
       assert(vim.bo.buftype == "quickfix", "the list is not open")
+      vim.cmd "cclose"
+    end,
+  },
+  {
+    "the quickfix toggle opens and closes its list while a location list is open",
+    function()
+      local function quickfix_open()
+        return vim.fn.getqflist({ winid = 0 }).winid ~= 0
+      end
+      vim.fn.setqflist({}, " ", { title = "grep", items = { { text = "found" } } })
+      vim.fn.setloclist(0, {}, " ", { items = { { text = "here" } } })
+      vim.cmd "lopen"
+      T.keys "\\Q"
+      T.wait(200)
+      assert(quickfix_open(), "the quickfix list is not open")
+      T.keys "\\Q"
+      T.wait(200)
+      assert(not quickfix_open(), "the quickfix list is still open")
+      vim.cmd "lclose"
     end,
   },
 }

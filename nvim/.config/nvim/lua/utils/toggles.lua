@@ -65,32 +65,66 @@ M.loclist = function()
   end)
 end
 
+local function quickfix_is_open()
+  return vim.fn.getqflist({ winid = 0 }).winid ~= 0
+end
+
+-- Adds to the quickfix list what the Go server leaves out: the hints of the files that are
+-- not open. An empty list opens once there are any.
+local function add_go_hints(root)
+  local id, from = vim.fn.getqflist({ id = 0 }).id, vim.api.nvim_get_current_win()
+  local was_open = quickfix_is_open()
+  require("utils.go_check").run(root, function(found, message)
+    if not found then
+      vim.notify(message or "", vim.log.levels.WARN)
+      return
+    end
+    -- The server already lists the compile errors of every package.
+    local listed = {}
+    for _, item in ipairs(vim.fn.getqflist({ id = id, items = 0 }).items or {}) do
+      listed[vim.fn.resolve(vim.api.nvim_buf_get_name(item.bufnr)) .. ":" .. item.lnum .. ":" .. item.col] = true
+    end
+    found = vim.tbl_filter(function(item)
+      return not listed[vim.fn.resolve(item.filename) .. ":" .. item.lnum .. ":" .. item.col]
+    end, found)
+    if #found > 0 then
+      vim.fn.setqflist({}, "a", { id = id, items = found })
+    end
+    if was_open then
+      return
+    elseif #found == 0 then
+      vim.notify("No workspace diagnostics", vim.log.levels.WARN)
+    elseif vim.api.nvim_get_current_win() == from and vim.api.nvim_get_mode().mode == "n" then
+      vim.cmd "copen"
+    else
+      vim.notify(#found .. " workspace diagnostics are in the quickfix list")
+    end
+  end)
+end
+
 M.quickfix = function()
   vim.schedule(function()
-    local is_open = false
-    for _, win in ipairs(vim.fn.getwininfo()) do
-      if win.quickfix == 1 then
-        is_open = true
-        break
-      end
+    if quickfix_is_open() then
+      require("utils.go_check").stop()
+      vim.cmd "cclose"
+      return
     end
 
-    if is_open then
-      vim.cmd "cclose"
-    else
-      -- Reopen a list something else made, such as a search; otherwise list the diagnostics.
-      local list = vim.fn.getqflist { size = 0, title = 0 }
-      if list.size == 0 or list.title == "Diagnostics" then
-        vim.diagnostic.setqflist { open = false } -- don't open yet
-      end
+    -- Reopen a list something else made, such as a search; otherwise list the diagnostics.
+    local list = vim.fn.getqflist { size = 0, title = 0 }
+    local root
+    if list.size == 0 or list.title == "Diagnostics" then
+      root = vim.fs.root(0, "go.mod")
+      vim.diagnostic.setqflist { open = false } -- don't open yet
+    end
 
-      -- Check if we have items
-      local qflist = vim.fn.getqflist()
-      if not vim.tbl_isempty(qflist) then
-        vim.cmd "copen"
-      else
-        vim.notify("No workspace diagnostics", vim.log.levels.WARN)
-      end
+    if not vim.tbl_isempty(vim.fn.getqflist()) then
+      vim.cmd "copen"
+    elseif not root then
+      vim.notify("No workspace diagnostics", vim.log.levels.WARN)
+    end
+    if root then
+      add_go_hints(root)
     end
   end)
 end

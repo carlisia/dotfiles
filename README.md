@@ -1,6 +1,6 @@
 # dotfiles
 
-![dev-env](assets/dev-env.png)
+![Neovim with a Go file open, in the bearded-arc theme and Fira Code](assets/dev-env.png)
 
 ## Setting up a new machine
 

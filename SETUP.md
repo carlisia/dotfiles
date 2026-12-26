@@ -149,6 +149,8 @@ launchd keeps its own copy of the agent's plist, so after changing that file unl
 launchctl bootout "gui/$(id -u)/com.carlisia.rex-labels"
 ```
 
+`Cmd-u` runs the tests of the project that the pane is in, in a split. The split closes when they pass and fills the tab when they fail. It runs `task test`, `go test -race ./...`, `npm test` or `make test`, by what the closest folder has. For another command, run `rex do run_tests cmd="..."` in a Rex terminal.
+
 `Cmd-b` shows the project board, which needs [proj](https://github.com/carlisia/proj) at `~/code/bin/proj`.
 
 Rename a tab or pane to pin its topic, and clear the name to go back to the automatic one. In a Claude Code pane, the `rex-topic.py` hook in claudefiles sets the topic from your latest prompt.

@@ -203,6 +203,120 @@ rex.action{
 }
 rex.bind("cmd+b", "proj_board")
 
+-- Runs the tests of the project in a split. The split closes when they pass, and fills the tab
+-- when they fail. An action has 30 seconds and cannot wait for a pane, so the split does this
+-- by itself. Its arguments are the folder and the command.
+local TESTS = "tests"
+local run_tests = [[
+  # Rex learns the folder from this, so that the key works in this pane too.
+  printf '\033]7;file://%s%s\033\\' "$(hostname)" "$1"
+  printf '%s\n%s\n\n' "$1" "$2"
+  sh -c "$2"
+  code=$?
+  if [ $code -eq 0 ]; then
+    printf '\n\033[32mpassed\033[0m\n'
+    sleep 2
+    rex do -e 'local ok, err = rex.call("block.close", { session_id = rex.session_id, block_id = rex.block_id })
+      if not ok then error(err, 0) end'
+    exit
+  fi
+  printf '\n\033[31mfailed with exit code %s\033[0m\a\n' "$code"
+  # Zooming brings the tab of the pane forward, so it is left out while another tab is in use.
+  rex do -e 'local view, err = rex.session.view{}
+    if not view then error(err, 0) end
+    for _, window in ipairs(view.windows) do
+      for _, layer in ipairs(window.layers or {}) do
+        for _, block in ipairs(layer.blocks or {}) do
+          if block.block_id == rex.block_id and window.window_id == view.active_window_id then
+            rex.session.zoom_block{ block_id = rex.block_id, zoom = true }
+          end
+        end
+      end
+    end'
+  exit $code
+]]
+
+-- What runs the tests of a folder, by the first of these files that has them.
+local RUNNERS = {
+  { file = "Taskfile.yml", has = "\n  test:", cmd = "task test" },
+  { file = "Taskfile.yaml", has = "\n  test:", cmd = "task test" },
+  { file = "go.mod", has = "", cmd = "go test -race ./..." },
+  { file = "package.json", has = '"test"%s*:', cmd = "npm test" },
+  { file = "Makefile", has = "\ntest:", cmd = "make test" },
+}
+
+-- The closest folder with tests, from this one up to the home folder, and their command.
+local function find_tests(start)
+  local dir = start
+  while dir ~= "" and dir ~= os.getenv("HOME") do
+    for _, runner in ipairs(RUNNERS) do
+      local file = io.open(dir .. "/" .. runner.file)
+      if file then
+        local text = "\n" .. (file:read("*a") or "")
+        file:close()
+        if text:find(runner.has) then return dir, runner.cmd end
+      end
+    end
+    dir = dir:match("^(.*)/[^/]*$") or ""
+  end
+  error("no tests found in " .. start .. " or above it", 0)
+end
+
+-- The folder a pane is in: that of its program, or the last one it told of once that ended.
+local function folder_of(ctx)
+  local function ask(method)
+    return rex.call("block.method", { session_id = ctx.session_id, block_id = ctx.block_id, method = method }) or {}
+  end
+  local program = ask("process").foreground
+  if program and program.cwd then return program.cwd end
+  local dir = (ask("pwd").pwd or ""):match("^file://[^/]*(/.*)$")
+  if not dir then error("cannot tell which folder this pane is in", 0) end
+  return (dir:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))
+end
+
+rex.action{
+  name = "run_tests",
+  title = "Run Tests in a Split",
+  args = { cmd = "string?" },
+  run = function(ctx, args)
+    local dir, cmd = folder_of(ctx), args.cmd
+    if not cmd then dir, cmd = find_tests(dir) end
+
+    -- The split of the last run makes way. labels.lua puts a prefix such as "A2 - " on it.
+    local _, panes = tab_of(ctx)
+    local old = {}
+    for _, id in ipairs(panes or {}) do
+      local info = rex.session.describe_block{ session_id = ctx.session_id, block_id = id }
+      local label = info and info.block and info.block.label or ""
+      if label:gsub("^%u+%d+ %- ", "") == TESTS then table.insert(old, id) end
+    end
+
+    local split, err = rex.session.new_split{
+      session_id = ctx.session_id,
+      anchor_id = ctx.block_id,
+      direction = "horizontal",
+      side = "after",
+      focus = false,
+      layout = rex.layout.block{
+        flavor = "com.superlogical.terminal.shell",
+        label = TESTS,
+        options = {
+          command = { "/bin/sh", "-c", run_tests, "sh", dir, cmd },
+          cwd = dir,
+          exit = { on_completion = false },
+        },
+      },
+    }
+    if not split then error(err, 0) end
+    for _, id in ipairs(old) do
+      local ok, why = rex.call("block.close", { session_id = ctx.session_id, block_id = id })
+      if not ok then error(why, 0) end
+    end
+    return { block_id = split.block_ids[1] }
+  end,
+}
+rex.bind("cmd+u", "run_tests")
+
 -- Runs labels.lua again after a change to it, or for the first time. It answers once the script
 -- is up, and otherwise fails with what the script said.
 rex.action{

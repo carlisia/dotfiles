@@ -75,12 +75,14 @@ M.statusline = {
         return ""
       end
 
-      local clean_path = vim.fn.expand "%:.:h"
-      if clean_path:sub(1, 1) == "." then
-        clean_path = clean_path:sub(2)
+      -- The file's folder from the working directory, or from ~ for a file outside it.
+      local clean_path = vim.fn.fnamemodify(path, ":~:.:h")
+      if clean_path == "." then
+        clean_path = ""
       end
 
-      return "%#St_relativepath# " .. clean_path .. " "
+      -- %< marks where a bar wider than the screen loses text: the head of this path.
+      return "%#St_relativepath# %<" .. clean_path:gsub("%%", "%%%%") .. " "
     end,
 
     icon_filename = function()

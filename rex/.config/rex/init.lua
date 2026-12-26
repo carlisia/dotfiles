@@ -11,6 +11,17 @@ rex.bind("cmd+n", "client.window.new")
 rex.bind("cmd+c", "pane.copy")
 rex.bind("cmd+v", "pane.paste")
 
+-- The terminal font. Rex keeps it in the app's preferences, out of reach while this file loads,
+-- so run the action once on a new computer and after each change here.
+rex.action{
+  name = "apply_font",
+  title = "Apply Font",
+  run = function()
+    rex.client.queue("client.setting.terminal.typography.font", { value = "Fira Code" })
+    rex.client.queue("client.setting.terminal.typography.size", { value = 15 })
+  end,
+}
+
 -- Tabs
 rex.bind("cmd+r", "client.tab.rename")
 rex.bind("shift+cmd+h", "client.tab.previous")

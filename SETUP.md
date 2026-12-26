@@ -129,6 +129,12 @@ Docs: <https://www.superlogical.com/rex/docs>
 
 After stowing or making changes to `~/.config/rex/init.lua`, apply them with Reload Config in Rex or `rex config reload`.
 
+The terminal font is set in `init.lua` too, but a reload does not apply it. Turn on Remote Control in Rex's settings, then run Apply Font in the command palette or in a Rex terminal, once after stowing and again after changing the font:
+
+```bash
+rex do apply_font
+```
+
 `~/.config/rex/labels.lua` labels tabs `A - topic` and panes `A1 - topic`. It runs as a launch agent. Start it once after stowing, and again after changing the script, with Restart Tab Labels in the command palette or in a Rex terminal:
 
 ```bash

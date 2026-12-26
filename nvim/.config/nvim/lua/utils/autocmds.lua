@@ -305,6 +305,22 @@ vim.api.nvim_create_autocmd("User", {
   end,
 })
 
+-- Neovim writes "[Process exited 0]" over a terminal whose command ended. The dashboard's
+-- terminals go without it. One gets its filetype when it is shown, before or after the end.
+local function clear_exit_note(args)
+  vim.schedule(function()
+    if vim.api.nvim_buf_is_valid(args.buf) and vim.bo[args.buf].filetype == "snacks_dashboard" then
+      vim.api.nvim_buf_clear_namespace(args.buf, vim.api.nvim_create_namespace "nvim.terminal.exitmsg", 0, -1)
+    end
+  end)
+end
+vim.api.nvim_create_autocmd("TermClose", { group = dashboard_group, callback = clear_exit_note })
+vim.api.nvim_create_autocmd("FileType", {
+  group = dashboard_group,
+  pattern = "snacks_dashboard",
+  callback = clear_exit_note,
+})
+
 -- Hides the tab bar, which has no file to list, until one opens or the dashboard closes.
 local function hide_tabline()
   local before = vim.o.showtabline

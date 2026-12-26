@@ -76,7 +76,7 @@ vim.list_extend(tests, {
     "a picture shows only while all of its lines are on the screen",
     function()
       vim.cmd "silent! %bwipeout!"
-      vim.o.lines = 20
+      vim.o.columns, vim.o.lines = 160, 10
       open "file.txt"
       vim.cmd "bdelete"
       assert(shown())
@@ -95,6 +95,7 @@ vim.list_extend(tests, {
         end
         return seen, hidden
       end
+      vim.cmd "normal! gg"
       local seen, hidden = pictures()
       assert(seen == 1 and hidden == 1, ("at the top: %d seen, %d hidden"):format(seen, hidden))
       vim.cmd "normal! G"
@@ -102,6 +103,57 @@ vim.list_extend(tests, {
       seen, hidden = pictures()
       assert(seen == 0 and hidden == 2, ("at the end: %d seen, %d hidden"):format(seen, hidden))
       vim.cmd "bwipeout"
+    end,
+  },
+  {
+    "a narrow window leaves out the pictures and the blank lines of the menu",
+    function()
+      vim.o.lines = 50
+      for columns, wide in pairs { [139] = false, [140] = true } do
+        vim.cmd "silent! %bwipeout!"
+        vim.o.columns = columns
+        open "file.txt"
+        vim.cmd "bdelete"
+        assert(shown())
+        local pictures = vim.tbl_filter(function(win)
+          return vim.api.nvim_win_get_config(win).bufpos ~= nil
+        end, vim.api.nvim_list_wins())
+        local gap = vim.fn.search "New File" - vim.fn.search("Find File", "w")
+        assert(
+          #pictures == (wide and 2 or 0) and gap == (wide and 2 or 1),
+          ("%d: %d, %d"):format(columns, #pictures, gap)
+        )
+      end
+      vim.cmd "silent! %bwipeout!"
+    end,
+  },
+  {
+    "no terminal of the dashboard says that its process exited",
+    function()
+      vim.cmd "silent! %bwipeout!"
+      vim.o.columns = 160
+      vim.system({ "git", "init", "-q" }):wait()
+      local ended, namespace = 0, vim.api.nvim_create_namespace "nvim.terminal.exitmsg"
+      local counter = vim.api.nvim_create_autocmd("TermClose", {
+        callback = function()
+          ended = ended + 1
+        end,
+      })
+      open "file.txt"
+      vim.cmd "bdelete"
+      assert(shown())
+      T.wait(5000, function()
+        return ended > 0
+      end)
+      T.wait(300)
+      vim.api.nvim_del_autocmd(counter)
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.bo[buf].filetype == "snacks_dashboard" then
+          assert(#vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, {}) == 0, "it says so")
+        end
+      end
+      assert(ended > 0, "no command ran")
+      vim.cmd "silent! %bwipeout!"
     end,
   },
   {

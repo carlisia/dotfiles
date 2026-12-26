@@ -162,6 +162,30 @@ local function name_less(a, b)
   return a < b
 end
 
+-- Whether the dashboard has room for its two columns side by side.
+local function is_wide(dashboard)
+  local opts = dashboard.opts
+  return dashboard:size().width >= 2 * opts.width + opts.pane_gap
+end
+
+-- A picture at the top of the right column. A narrow window has one column, which is too tall
+-- for the screen with the pictures in it.
+local function picture(name, padding)
+  return function(dashboard)
+    if is_wide(dashboard) then
+      return {
+        pane = 2,
+        section = "terminal",
+        -- See:
+        -- [Derek Taylor / Shell Color Scripts · GitLab](https://gitlab.com/dwt1/shell-color-scripts)
+        cmd = "colorscript -e " .. name,
+        height = 5,
+        padding = padding,
+      }
+    end
+  end
+end
+
 M.opts = {
   dashboard = {
     enabled = true,
@@ -217,24 +241,12 @@ M.opts = {
     sections = {
       { section = "header" },
 
-      {
-        pane = 2,
-        section = "terminal",
-        -- See:
-        -- [Derek Taylor / Shell Color Scripts · GitLab](https://gitlab.com/dwt1/shell-color-scripts)
-        cmd = "colorscript -e square",
-        height = 5,
-        padding = 0,
-      },
-      {
-        pane = 2,
-        section = "terminal",
-        cmd = "colorscript -e crunch",
-        height = 5,
-        padding = 4,
-      },
+      picture("square", 0),
+      picture("crunch", 4),
 
-      { section = "keys", gap = 1, padding = 1 },
+      function(dashboard)
+        return { section = "keys", gap = is_wide(dashboard) and 1 or 0, padding = 1 }
+      end,
 
       -- Files under the folder Neovim is in, then the recent files not listed there.
       function()
@@ -294,7 +306,8 @@ M.opts = {
         cmd = "git status --short --branch --renames",
         height = 5,
         padding = 1,
-        ttl = 5 * 60,
+        -- Seconds. The last result shows while git runs again; with 0 it would never be saved.
+        ttl = 1,
         indent = 3,
       },
 

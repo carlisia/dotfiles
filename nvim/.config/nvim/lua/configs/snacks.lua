@@ -23,6 +23,7 @@ local gh_projects = vim.env.PROJECTS or ""
 gh_projects = vim.fs.normalize(gh_projects):gsub("/$", "")
 
 local excluded = require("configs.obsidian").exclude
+local key_search = require "utils.key_search"
 local text_search = require "utils.text_search"
 
 -- Homebrew's mmdc, which snacks.image runs to render mermaid blocks, ships without a
@@ -341,11 +342,26 @@ M.opts = {
       },
       grep_buffers = { ignored = true, hidden = true, finder = text_search.finder },
       smart = { confirm = open_named },
+      keymaps = {
+        finder = key_search.finder,
+        transform = key_search.transform,
+        format = key_search.format,
+        matcher = key_search.matcher,
+        filter = { transform = key_search.as_listed },
+        confirm = key_search.press,
+      },
       buffers = { filter = { cwd = false } }, -- every open file, as in the bar
       git_log_file = commit_list,
       git_log_line = commit_list,
       git_status = { confirm = open_at_change },
       git_diff = { confirm = open_at_change },
+      -- With nothing found, Enter keeps these open too, with what was typed.
+      diagnostics = { confirm = open_named },
+      lsp_implementations = { confirm = open_named },
+      lsp_references = { confirm = open_named },
+      lsp_symbols = { confirm = open_named },
+      lsp_type_definitions = { confirm = open_named },
+      lsp_workspace_symbols = { confirm = open_named },
       git_stash = {
         confirm = function(picker, item)
           picker:close()
@@ -362,6 +378,11 @@ M.opts = {
         exclude = excluded,
         ignored = false, -- Alt-i adds the files that git ignores
         confirm = text_search.open,
+      }, text_search.in_order),
+      todo_comments = vim.tbl_extend("error", {
+        exclude = excluded,
+        ignored = false, -- Alt-i adds the files that git ignores
+        confirm = text_search.open_todo,
       }, text_search.in_order),
       explorer = {
         debug = { scores = false }, -- show scores in the list

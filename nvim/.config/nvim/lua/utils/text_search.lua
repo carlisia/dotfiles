@@ -62,4 +62,14 @@ function M.open(picker, item, action)
   require("snacks.picker.actions").jump(picker, item, action)
 end
 
+--- Opens the chosen todo comments, and makes the kinds in the list the last search, so that n
+--- goes on to the next one.
+function M.open_todo(picker, item, action)
+  local kinds = picker.input.filter.search:match "%(([%u|]+)%)"
+  M.open(picker, item, action)
+  if item and kinds then
+    vim.fn.setreg("/", [[\v\C<(]] .. kinds .. [[)(\([^)]*\))?:]])
+  end
+end
+
 return M

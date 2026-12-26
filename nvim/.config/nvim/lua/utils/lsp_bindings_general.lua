@@ -114,7 +114,12 @@ M.lsp = {
   },
   declaration = {
     function()
-      snacks.picker.lsp_declarations()
+      -- Go declares a name where it defines it, and gopls has no answer for a declaration.
+      if vim.bo.filetype == "go" then
+        snacks.picker.lsp_definitions { filter = { cwd = false } }
+      else
+        snacks.picker.lsp_declarations()
+      end
     end,
     "Declaration",
   },
@@ -132,7 +137,12 @@ M.lsp = {
   },
   implementation = {
     function()
-      snacks.picker.lsp_implementations()
+      -- Same cwd filter lift as definition above, so what implements io.Reader shows in Go.
+      if vim.bo.filetype == "go" then
+        snacks.picker.lsp_implementations { filter = { cwd = false } }
+      else
+        snacks.picker.lsp_implementations()
+      end
     end,
     "Implementation",
   },
@@ -183,7 +193,6 @@ M.go_keys = {
   -- language
   la = "<leader>la",
   lf = "<leader>lf",
-  li = "<leader>li",
   ljc = "<leader>ljc",
   ljj = "<leader>ljj",
   ljs = "<leader>ljs",
@@ -252,7 +261,6 @@ M.go = {
 
     la = { "<cmd>GoCodeAction<cr>", "Go: Code action" },
     lf = { "<cmd>GoFmt<cr>", "Go: Format" },
-    li = { "<cmd>GoImplements<cr>", "Go: Find implementations" },
     ljc = { "<cmd>GoClearTag<cr>", "Go: Clear all struct tags" },
     ljj = { "<cmd>GoAddTag<cr>", "Go: Add struct tags" },
     ljs = { "<cmd>GoJson2Struct<cr>", "Go: Convert JSON to struct" },

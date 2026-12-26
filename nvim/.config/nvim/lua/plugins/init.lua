@@ -117,7 +117,11 @@ return {
     event = "VimEnter",
     dependencies = { "nvim-lua/plenary.nvim" },
     config = function()
-      require("todo-comments").setup()
+      -- Go names the owner of a comment: TODO(carl): is one as much as TODO: is.
+      require("todo-comments").setup {
+        search = { pattern = [[\b(KEYWORDS)(\([^)]*\))?:]] },
+        highlight = { pattern = [[.*<((KEYWORDS)%(\([^)]*\))?)\s*:]] },
+      }
     end,
     keys = {
       {

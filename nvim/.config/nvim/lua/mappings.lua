@@ -53,6 +53,28 @@ for _, key in ipairs { "on", "odt", "odd", "odm", "ody", "og", "os", "otn" } do
   map("n", "<leader>" .. key, entry[1], { desc = entry[2] })
 end
 
+---- The keys of a language server and of Go, which a buffer gets once a server runs in it.
+-- Elsewhere each says what it needs: Neovim would take an unmapped one letter by letter, and
+-- <leader>ld would then be a d that waits to delete.
+local code_keys = require "utils.lsp_bindings_general"
+local function needs(lhs, what)
+  if vim.tbl_isempty(vim.fn.maparg(lhs, "n", false, true)) then
+    map("n", lhs, function()
+      vim.notify(("%s needs %s"):format(lhs, what), vim.log.levels.WARN)
+    end, { desc = "Needs " .. what })
+  end
+end
+local server = "a language server, and none runs here"
+for _, lhs in pairs(code_keys.lsp_keys) do
+  needs(lhs, server)
+end
+for _, lhs in ipairs { "la", "ln", "lg", "ra", "D", "wa", "wr", "wl" } do
+  needs("<leader>" .. lhs, server)
+end
+for _, lhs in pairs(code_keys.go_keys) do
+  needs(lhs, "a Go file with gopls running")
+end
+
 ---- nvchad theme switcher
 map("n", "<leader>v", function()
   require("utils.theme").use_safe_replace()

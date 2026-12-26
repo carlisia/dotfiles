@@ -354,6 +354,18 @@ vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufEnter", "WinEnt
   end,
 })
 
+-- q closes the lists of go.nvim, such as the outline, as it does its test output.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "guihua",
+  callback = function(ev)
+    vim.schedule(function()
+      if vim.api.nvim_buf_is_valid(ev.buf) and vim.fn.maparg("q", "n", false, true).buffer ~= 1 then
+        vim.keymap.set("n", "q", "<Cmd>close<CR>", { buffer = ev.buf, desc = "Close" })
+      end
+    end)
+  end,
+})
+
 --- LSP
 --- reacts to all LSP attaches
 vim.api.nvim_create_autocmd("LspAttach", {

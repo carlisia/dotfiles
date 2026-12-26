@@ -88,6 +88,74 @@ T.run {
     end,
   },
   {
+    "the code keys leave the text alone in a file with no language server",
+    function()
+      vim.cmd.enew()
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one two", "three" })
+      local code = require "utils.lsp_bindings_general"
+      local all = { "<leader>la", "<leader>ln", "<leader>lg", "<leader>ra", "<leader>D" }
+      vim.list_extend(all, vim.tbl_values(code.lsp_keys))
+      vim.list_extend(all, vim.tbl_values(code.go_keys))
+      for _, lhs in ipairs(all) do
+        assert(not vim.tbl_isempty(vim.fn.maparg(lhs, "n", false, true)), lhs .. " is not mapped")
+      end
+      T.keys "<leader>ld"
+      assert(T.said "needs a language server", vim.inspect(T.notes))
+      T.keys "<leader>rb"
+      assert(T.said "needs a Go file", vim.inspect(T.notes))
+      assert(T.lines() == "one two\nthree", T.lines())
+      vim.cmd "bwipeout!"
+    end,
+  },
+  {
+    "the Go key for implementations opens the same list as the other code keys",
+    function()
+      vim.cmd.enew()
+      vim.bo.filetype = "go"
+      require("configs.lspconfig_on_attach").on_attach(nil, vim.api.nvim_get_current_buf())
+      local picker, asked = Snacks.picker, nil
+      local real = picker.lsp_implementations
+      picker.lsp_implementations = function(opts)
+        asked = opts
+      end
+      local ok, err = pcall(T.keys, "<leader>li")
+      picker.lsp_implementations = real
+      vim.cmd "bwipeout!"
+      assert(ok, err)
+      assert(asked and asked.filter.cwd == false, vim.inspect(asked))
+    end,
+  },
+  {
+    "the key for a declaration goes to the definition in Go",
+    function()
+      vim.cmd.enew()
+      vim.bo.filetype = "go"
+      require("configs.lspconfig_on_attach").on_attach(nil, vim.api.nvim_get_current_buf())
+      local picker, asked = Snacks.picker, nil
+      local real = picker.lsp_definitions
+      picker.lsp_definitions = function(opts)
+        asked = opts
+      end
+      local ok, err = pcall(T.keys, "<leader>lc")
+      picker.lsp_definitions = real
+      vim.cmd "bwipeout!"
+      assert(ok, err)
+      assert(asked and asked.filter.cwd == false, vim.inspect(asked))
+    end,
+  },
+  {
+    "q closes a list of go.nvim",
+    function()
+      pcall(vim.keymap.del, "n", "q") -- NvChad's news, shown to a new install, maps it
+      vim.cmd.vnew()
+      local win = vim.api.nvim_get_current_win()
+      vim.bo.filetype = "guihua"
+      T.wait(100)
+      T.keys "q"
+      assert(not vim.api.nvim_win_is_valid(win), "it is still open")
+    end,
+  },
+  {
     "the quickfix toggle keeps a search's results",
     function()
       vim.fn.setqflist({}, " ", { title = "grep", items = { { text = "found" } } })

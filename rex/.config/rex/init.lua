@@ -99,9 +99,14 @@ rex.action{
     local home = os.getenv("HOME")
     local server = home .. "/Library/Application Support/com.superlogical.rex/RexServer"
     local path = server .. "/Versions/Current/Rex Server.app/Contents/MacOS:" .. os.getenv("PATH")
+    -- The board runs this when a session starts to need me, and it reaches my phone through
+    -- ntfy. The topic's name is in a file of its own, since whoever knows it can read along.
+    local notify = [[curl -fsS -H "Title: $PROJ_NOTIFY_NAME" ]]
+      .. [[-d "$PROJ_NOTIFY_STATE: $PROJ_NOTIFY_TEXT" ]]
+      .. [["https://ntfy.sh/$(cat ~/.local/share/proj/ntfy-topic)"]]
     local r, err = rex.exec(
       { home .. "/code/bin/proj", "board", "--float" },
-      { env = { PATH = path, REX_BLOCK = ctx.block_id }, timeout = 10 }
+      { env = { PATH = path, REX_BLOCK = ctx.block_id, PROJ_NOTIFY = notify }, timeout = 10 }
     )
     if not r then error(err, 0) end
     if r.timed_out then error("proj board did not answer in 10 seconds", 0) end

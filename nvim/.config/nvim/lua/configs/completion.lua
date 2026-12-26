@@ -60,6 +60,18 @@ M.config = function()
     last = { buf = buf, row = vim.api.nvim_win_get_cursor(0)[1], len = #vim.api.nvim_get_current_line() }
   end
 
+  -- Whether the cursor follows a keyword character or a ".".
+  local function after_word()
+    return vim.api.nvim_get_current_line():sub(1, vim.api.nvim_win_get_cursor(0)[2]):match "[%w_.]$" ~= nil
+  end
+
+  -- With no word before the cursor, an open menu would list every item. Resetting drops the
+  -- items too, so that a pending refresh cannot open it again.
+  local function close_menu()
+    cmp.core:reset()
+    cmp.core.view:close()
+  end
+
   vim.api.nvim_create_autocmd("InsertEnter", {
     group = group,
     callback = function(args)
@@ -71,22 +83,47 @@ M.config = function()
     callback = function(args)
       if args.buf ~= last.buf or vim.api.nvim_win_get_cursor(0)[1] ~= last.row then
         remember(args.buf)
+      elseif #vim.api.nvim_get_current_line() == last.len and cmp.visible() and not after_word() then
+        close_menu() -- the cursor moved without an edit
       end
     end,
   })
   vim.api.nvim_create_autocmd("TextChangedI", {
     group = group,
     callback = function(args)
-      local cursor = vim.api.nvim_win_get_cursor(0)
-      local row, col = cursor[1], cursor[2]
+      local row = vim.api.nvim_win_get_cursor(0)[1]
       local line = vim.api.nvim_get_current_line()
       local deleted = args.buf == last.buf and row == last.row and #line < last.len
       remember(args.buf)
       if not deleted or not M.disable_cmp() then
         return
       end
-      if line:sub(1, col):match "[%w_.]$" then
+      if after_word() then
         cmp.complete()
+      else
+        close_menu()
+      end
+    end,
+  })
+
+  -- nvim-cmp compares the cursor with where it was at the last edit, so it passes over the
+  -- first character typed at a new place. Report each typed character to it; it ignores a
+  -- change it has already seen. Several characters at once are an accepted entry or a
+  -- mapping, which should not open the menu.
+  local typed = 0
+  vim.api.nvim_create_autocmd("InsertCharPre", {
+    group = group,
+    callback = function()
+      typed = typed + 1
+    end,
+  })
+  vim.api.nvim_create_autocmd("TextChangedI", {
+    group = group,
+    callback = function()
+      local one = typed == 1
+      typed = 0
+      if one and M.disable_cmp() then
+        cmp.core:on_change "TextChanged"
       end
     end,
   })

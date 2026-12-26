@@ -132,7 +132,12 @@ vim.list_extend(tests, {
     function()
       vim.cmd "silent! %bwipeout!"
       vim.o.columns = 160
-      vim.system({ "git", "init", "-q" }):wait()
+      -- A folder that no dashboard has been drawn in: Snacks keeps the output of a command by
+      -- folder, and whether a folder is a repository, and then runs nothing.
+      local before, repo = vim.fn.getcwd(), T.dir .. "/work/repo"
+      vim.fn.mkdir(repo, "p")
+      vim.system({ "git", "init", "-q", repo }):wait()
+      vim.cmd("noautocmd cd " .. vim.fn.fnameescape(repo))
       local ended, namespace = 0, vim.api.nvim_create_namespace "nvim.terminal.exitmsg"
       local counter = vim.api.nvim_create_autocmd("TermClose", {
         callback = function()
@@ -143,16 +148,17 @@ vim.list_extend(tests, {
       vim.cmd "bdelete"
       assert(shown())
       T.wait(5000, function()
-        return ended > 0
+        return ended == 3
       end)
       T.wait(300)
       vim.api.nvim_del_autocmd(counter)
+      vim.cmd("noautocmd cd " .. vim.fn.fnameescape(before))
       for _, buf in ipairs(vim.api.nvim_list_bufs()) do
         if vim.bo[buf].filetype == "snacks_dashboard" then
           assert(#vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, {}) == 0, "it says so")
         end
       end
-      assert(ended > 0, "no command ran")
+      assert(ended == 3, "commands that ran, of two pictures and git: " .. ended)
       vim.cmd "silent! %bwipeout!"
     end,
   },

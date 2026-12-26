@@ -45,11 +45,16 @@ function T.answer_yes()
 end
 
 -- Starts a shell command for a Neovim of its own, with $1 as the folder for its state, and
--- returns it without waiting.
+-- returns it without waiting. Its cache is its own too: Neovims that start side by side on one
+-- cache can load a module that another is still writing there.
 function T.start(script, name)
   local dir = T.dir .. "/" .. name
   vim.fn.mkdir(dir, "p")
-  return vim.system({ "sh", "-c", script, "sh", dir }, { text = true, timeout = 40000 })
+  return vim.system({ "sh", "-c", script, "sh", dir }, {
+    env = { XDG_CACHE_HOME = dir .. "/cache" },
+    text = true,
+    timeout = 40000,
+  })
 end
 
 -- Runs such a command to its end.

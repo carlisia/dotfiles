@@ -100,6 +100,82 @@ rex.bind("cmd+down", "pane.focus", { direction = "down" })
 rex.bind("cmd+enter", "pane.zoom")
 rex.bind("shift+cmd+f", "pane.new_floating")
 
+-- Closing asks first only when a program is running, an idle agent included. The app itself
+-- cannot tell: its "always" asks about bare shells too, and its "automatic" skips a program
+-- that reports no status. So the setting rests on "always", and these keys have the server
+-- close what is idle, which asks nothing. A close by mouse still asks every time.
+--
+-- A pane is idle at the prompt of its own shell: a login shell, with only `login` above it.
+-- A pane that cannot be read counts as running.
+local function is_idle(session_id, block_id)
+  local info = rex.call("block.method", {
+    session_id = session_id,
+    block_id = block_id,
+    method = "process",
+  })
+  local process = info and info.foreground
+  if not process or not (process.argv0 or ""):match("^%-") then return false end
+  for _, above in ipairs(info.ancestors or {}) do
+    if above.name ~= "login" then return false end
+  end
+  return true
+end
+
+-- The tab that holds a pane, the IDs of its panes, and whether it is the session's only tab.
+local function tab_of(ctx)
+  local view = rex.session.view{ session_id = ctx.session_id }
+  local windows = view and view.windows or {}
+  for _, window in ipairs(windows) do
+    local panes, found = {}, false
+    for _, layer in ipairs(window.layers or {}) do
+      for _, block in ipairs(layer.blocks or {}) do
+        table.insert(panes, block.block_id)
+        found = found or block.block_id == ctx.block_id
+      end
+    end
+    if found then return window.window_id, panes, #windows == 1 end
+  end
+end
+
+-- What a session does without tabs is a setting of the app, so its last tab closes there.
+rex.action{
+  name = "close_pane",
+  title = "Close Pane, Asking If a Program Runs",
+  run = function(ctx)
+    local tab, panes, only_tab = tab_of(ctx)
+    if not tab or (only_tab and #panes == 1) or not is_idle(ctx.session_id, ctx.block_id) then
+      return rex.client.queue("client.close")
+    end
+    local ok, err = rex.call("block.close", {
+      session_id = ctx.session_id,
+      block_id = ctx.block_id,
+      undoable = true,
+    })
+    if not ok then error(err, 0) end
+  end,
+}
+rex.action{
+  name = "close_tab",
+  title = "Close Tab, Asking If a Program Runs",
+  run = function(ctx)
+    local tab, panes, only_tab = tab_of(ctx)
+    local idle = tab ~= nil and not only_tab
+    for _, id in ipairs(panes or {}) do idle = idle and is_idle(ctx.session_id, id) end
+    if not idle then return rex.client.queue("client.tab.close") end
+    local ok, err = rex.session.close_window{
+      session_id = ctx.session_id,
+      window_id = tab,
+      undoable = true,
+    }
+    if not ok then error(err, 0) end
+  end,
+}
+-- Rex's own binding of a key stays beside a new one until it is cleared.
+rex.unbind("cmd+w")
+rex.unbind("alt+cmd+w")
+rex.bind("cmd+w", "close_pane")
+rex.bind("alt+cmd+w", "close_tab")
+
 -- The project board floats over the current tab. The key hides it, and brings it back as it
 -- was.
 rex.action{

@@ -272,6 +272,39 @@ local function empty_window()
   end
 end
 
+-- The dashboard's pictures and its git status are floats over the lines left free for them.
+-- Neovim moves a float whose lines are off the screen back onto it, over the text there, so
+-- each one is hidden unless all of its lines show.
+local function place_dashboard_floats()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local config = vim.api.nvim_win_get_config(win)
+    local filetype = vim.bo[vim.api.nvim_win_get_buf(win)].filetype
+    if filetype == "snacks_dashboard" and config.relative == "win" and config.bufpos then
+      local shown = vim.fn.getwininfo(config.win)[1]
+      local first = config.bufpos[1] + 1
+      local hide = first < shown.topline or first + config.height - 1 > shown.topline + shown.height - 1
+      if hide ~= config.hide then
+        vim.api.nvim_win_set_config(win, { hide = hide })
+      end
+    end
+  end
+end
+
+local dashboard_group = vim.api.nvim_create_augroup("dashboard_look", { clear = true })
+vim.api.nvim_create_autocmd("WinScrolled", { group = dashboard_group, callback = place_dashboard_floats })
+vim.api.nvim_create_autocmd("User", {
+  group = dashboard_group,
+  pattern = "SnacksDashboardUpdatePost",
+  callback = function()
+    place_dashboard_floats()
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.bo[buf].filetype == "snacks_dashboard" then
+        vim.b[buf].miniindentscope_disable = true
+      end
+    end
+  end,
+})
+
 -- Hides the tab bar, which has no file to list, until one opens or the dashboard closes.
 local function hide_tabline()
   local before = vim.o.showtabline

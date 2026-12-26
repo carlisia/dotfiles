@@ -64,6 +64,47 @@ vim.list_extend(tests, {
     end,
   },
   {
+    "the dashboard has no indent guide",
+    function()
+      vim.cmd "silent! %bwipeout!"
+      open "file.txt"
+      vim.cmd "bdelete"
+      assert(shown() and vim.b.miniindentscope_disable)
+    end,
+  },
+  {
+    "a picture shows only while all of its lines are on the screen",
+    function()
+      vim.cmd "silent! %bwipeout!"
+      vim.o.lines = 20
+      open "file.txt"
+      vim.cmd "bdelete"
+      assert(shown())
+      local function pictures()
+        -- Neovim sends this from its main loop, which does not run during a test.
+        vim.api.nvim_exec_autocmds("WinScrolled", {})
+        local seen, hidden = 0, 0
+        for _, win in ipairs(vim.api.nvim_list_wins()) do
+          local config = vim.api.nvim_win_get_config(win)
+          if config.relative == "win" and config.bufpos then
+            local first, last = config.bufpos[1] + 1, config.bufpos[1] + config.height
+            local fits = first >= vim.fn.line "w0" and last < vim.fn.line "w0" + vim.api.nvim_win_get_height(0)
+            assert(fits ~= config.hide, ("lines %d-%d, hidden: %s"):format(first, last, tostring(config.hide)))
+            seen, hidden = seen + (fits and 1 or 0), hidden + (fits and 0 or 1)
+          end
+        end
+        return seen, hidden
+      end
+      local seen, hidden = pictures()
+      assert(seen == 1 and hidden == 1, ("at the top: %d seen, %d hidden"):format(seen, hidden))
+      vim.cmd "normal! G"
+      vim.cmd "normal! zb"
+      seen, hidden = pictures()
+      assert(seen == 0 and hidden == 2, ("at the end: %d seen, %d hidden"):format(seen, hidden))
+      vim.cmd "bwipeout"
+    end,
+  },
+  {
     "a page with unsaved text and no name stays when the last file closes",
     function()
       open "file.txt"

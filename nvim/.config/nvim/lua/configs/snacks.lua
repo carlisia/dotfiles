@@ -236,7 +236,28 @@ M.opts = {
 
       { section = "keys", gap = 1, padding = 1 },
 
-      { pane = 2, icon = " ", title = "Recent Files", section = "recent_files", indent = 2, padding = 1 },
+      -- Files under the folder Neovim is in, then the recent files not listed there.
+      function()
+        local recent = Snacks.dashboard.sections.recent_files
+        local here = recent { cwd = true }()
+        local listed = {}
+        for _, item in ipairs(here) do
+          listed[item.file] = true
+        end
+        local rest = recent {
+          filter = function(file)
+            return not listed[file]
+          end,
+        }()
+        if #here == 0 then
+          here = { { desc = "None in this folder yet" } }
+        end
+        local look = { pane = 2, icon = " ", indent = 2, padding = 1 }
+        return {
+          vim.tbl_extend("error", here, look, { title = "Recent Files Here" }),
+          vim.tbl_extend("error", rest, look, { title = "Recent Files" }),
+        }
+      end,
       {
         pane = 2,
         icon = "🪐 ",

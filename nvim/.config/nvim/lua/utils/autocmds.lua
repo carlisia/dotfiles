@@ -236,6 +236,18 @@ vim.api.nvim_create_autocmd("User", {
   end,
 })
 
+-- Neovim writes its history of recent files at exit, and a buffer wiped before then is left
+-- out. Write it as each file closes, while its buffer is still listed.
+vim.api.nvim_create_autocmd("BufDelete", {
+  group = vim.api.nvim_create_augroup("recent_files_keep", { clear = true }),
+  callback = function(args)
+    if vim.bo[args.buf].buftype == "" and vim.api.nvim_buf_get_name(args.buf) ~= "" then
+      -- A failure is left to the write at exit, which reports its own.
+      pcall(vim.cmd.wshada)
+    end
+  end,
+})
+
 -- Needed to add comments to sql files
 vim.api.nvim_create_autocmd("FileType", {
   pattern = { "sql", "mysql", "plsql" },

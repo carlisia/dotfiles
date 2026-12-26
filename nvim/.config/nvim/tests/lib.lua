@@ -44,11 +44,17 @@ function T.answer_yes()
   end
 end
 
--- Runs a shell command in a Neovim of its own, with $1 as the folder for its state.
-function T.child(script, name)
+-- Starts a shell command for a Neovim of its own, with $1 as the folder for its state, and
+-- returns it without waiting.
+function T.start(script, name)
   local dir = T.dir .. "/" .. name
   vim.fn.mkdir(dir, "p")
-  return vim.system({ "sh", "-c", script, "sh", dir }, { text = true, timeout = 40000 }):wait()
+  return vim.system({ "sh", "-c", script, "sh", dir }, { text = true, timeout = 40000 })
+end
+
+-- Runs such a command to its end.
+function T.child(script, name)
+  return T.start(script, name):wait()
 end
 
 -- Runs each { name, function } in order once startup is over, then exits: 1 if one failed.

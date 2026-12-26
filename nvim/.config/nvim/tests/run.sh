@@ -39,14 +39,7 @@ if [ "${1:-}" = --one ]; then
   exit $status
 fi
 
-if [ $# -eq 0 ]; then
-  # The slowest file goes first. Started late, it would run on alone after the others end.
-  slowest=$tests/startup_test.lua
-  if [ -e "$slowest" ]; then set -- "$slowest"; fi
-  for file in "$tests"/*_test.lua; do
-    [ "$file" = "$slowest" ] || set -- "$@" "$file"
-  done
-fi
+if [ $# -eq 0 ]; then set -- "$tests"/*_test.lua; fi
 kept=${TEST_ROOT:-}
 TEST_ROOT=${TEST_ROOT:-$(mktemp -d "${TMPDIR:-/tmp}/nvim-test.XXXXXX")}
 export TEST_ROOT

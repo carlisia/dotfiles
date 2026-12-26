@@ -52,6 +52,23 @@ end
 
 vim.list_extend(tests, {
   {
+    "a file opens from the explorer over the dashboard when the tab bar lists only a wiped buffer",
+    function()
+      local path = open "file.txt"
+      vim.cmd "bdelete"
+      assert(shown(), "shown: " .. vim.bo.filetype)
+      local wiped = vim.api.nvim_create_buf(false, true)
+      vim.api.nvim_buf_delete(wiped, { force = true })
+      vim.t.bufs = { wiped }
+      require("mini.files").open(path, false)
+      T.wait(300)
+      MiniFiles.go_in { close_on_file = true }
+      T.wait(300)
+      assert(vim.api.nvim_buf_get_name(0) == path, "shown: " .. vim.api.nvim_buf_get_name(0))
+      assert(vim.deep_equal(vim.t.bufs, { vim.api.nvim_get_current_buf() }), vim.inspect(vim.t.bufs))
+    end,
+  },
+  {
     "the dashboard has no tab bar and no fold column, and the next file has both back",
     function()
       open "file.txt"

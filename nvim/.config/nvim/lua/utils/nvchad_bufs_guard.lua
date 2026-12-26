@@ -24,24 +24,25 @@
 -- from init.lua BEFORE lazy.setup() to run first; requiring it later leaves
 -- NvChad reading the stale list. Still unfixed upstream as of ui@6ced113.
 --
--- The list is also kept non-empty: NvChad's bufs[1] dereference has no nil
--- check either, so pruning to {} would swap one crash for another.
+-- On BufAdd the list is also kept non-empty: NvChad's bufs[1] has no nil check
+-- either. The added buffer fills it, as the current one may be a float's.
 
 local api = vim.api
 
 api.nvim_create_autocmd({ "BufAdd", "BufEnter", "TabNew" }, {
   group = api.nvim_create_augroup("NvChadBufsGuard", { clear = true }),
-  callback = function()
+  callback = function(args)
     local bufs = vim.t.bufs
     if not bufs then
       return
     end
 
     local kept = vim.tbl_filter(api.nvim_buf_is_valid, bufs)
-    if #kept == 0 then
-      kept = { api.nvim_get_current_buf() }
+    if #kept == 0 and args.event == "BufAdd" then
+      kept = { args.buf }
     end
-    if #kept ~= #bufs then
+    -- Not by length: one dead id and its stand-in are lists of the same length.
+    if not vim.deep_equal(kept, bufs) then
       vim.t.bufs = kept
     end
   end,

@@ -241,10 +241,65 @@ vim.api.nvim_create_autocmd("User", {
 vim.api.nvim_create_autocmd("BufDelete", {
   group = vim.api.nvim_create_augroup("recent_files_keep", { clear = true }),
   callback = function(args)
-    if vim.bo[args.buf].buftype == "" and vim.api.nvim_buf_get_name(args.buf) ~= "" then
+    local name = vim.api.nvim_buf_get_name(args.buf)
+    if vim.bo[args.buf].buftype == "" and name ~= "" then
       -- A failure is left to the write at exit, which reports its own.
       pcall(vim.cmd.wshada)
+      -- Neovim reads its list only at startup, and the dashboard can open before the next one.
+      local files = vim.tbl_filter(function(file)
+        return file ~= name
+      end, vim.v.oldfiles)
+      vim.v.oldfiles = vim.list_extend({ name }, files)
     end
+  end,
+})
+
+-- The window to show the dashboard in: the only one, not counting floats and sidebars, when
+-- no file is open and nothing is typed in it.
+local function empty_window()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.bo[buf].buflisted and (vim.api.nvim_buf_get_name(buf) ~= "" or vim.bo[buf].modified) then
+      return nil
+    end
+  end
+  local wins = vim.tbl_filter(function(win)
+    local filetype = vim.bo[vim.api.nvim_win_get_buf(win)].filetype
+    return vim.api.nvim_win_get_config(win).relative == "" and not vim.startswith(filetype, "snacks_")
+  end, vim.api.nvim_list_wins())
+  local buf = #wins == 1 and vim.api.nvim_win_get_buf(wins[1])
+  if buf and vim.bo[buf].buftype == "" and vim.api.nvim_buf_get_name(buf) == "" then
+    return wins[1], buf
+  end
+end
+
+-- Hides the tab bar, which has no file to list, until one opens or the dashboard closes.
+local function hide_tabline()
+  local before = vim.o.showtabline
+  if before == 0 then
+    return
+  end
+  vim.o.showtabline = 0
+  local group = vim.api.nvim_create_augroup("dashboard_tabline", { clear = true })
+  local function restore()
+    vim.api.nvim_clear_autocmds { group = group }
+    vim.o.showtabline = before
+  end
+  vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, { group = group, callback = restore })
+  vim.api.nvim_create_autocmd("User", { group = group, pattern = "SnacksDashboardClosed", callback = restore })
+end
+
+-- Closing the last file leaves the dashboard and not an empty page.
+vim.api.nvim_create_autocmd("BufDelete", {
+  group = vim.api.nvim_create_augroup("dashboard_when_empty", { clear = true }),
+  callback = function()
+    -- Later, because a session closes every buffer before it opens its own.
+    vim.schedule(function()
+      local win, buf = empty_window()
+      if win and #vim.api.nvim_list_uis() > 0 then
+        hide_tabline()
+        Snacks.dashboard.open { win = win, buf = buf }
+      end
+    end)
   end,
 })
 

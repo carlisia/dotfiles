@@ -328,7 +328,11 @@ M.opts = {
     end,
   },
   -- Show the whole of a long notification; the end is often the part that says what to do.
-  styles = { notification = { wo = { wrap = true } } },
+  styles = {
+    notification = { wo = { wrap = true } },
+    -- The folds and their column are those of the file that was in the window.
+    dashboard = { wo = { foldcolumn = "0", foldenable = false } },
+  },
   quickfile = {
     enabled = true,
     -- any treesitter langs to exclude:

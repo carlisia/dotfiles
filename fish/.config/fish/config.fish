@@ -128,7 +128,7 @@ alias te='eval "$(dtctl terraform env)"'
 alias ts="tailscale"
 
 # LLM
-alias c='claude --disallowedTools "Bash(git commit *)"'
+alias c='claude'
 
 # Kubernetes
 alias k="kubectl"

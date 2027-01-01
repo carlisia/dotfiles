@@ -172,8 +172,8 @@ dversions
 Two-phase cleanup: removes Teleport agent from an EC2 instance via SSM, then offers to delete discovery configs from the cluster.
 
 ```bash
-tad i-07a65cb983d6bd40f
-tad --region us-east-1 i-07a65cb983d6bd40f
+tad i-0123456789abcdef0
+tad --region us-east-1 i-0123456789abcdef0
 tad                              # interactive — fzf instance picker
 ```
 
@@ -208,8 +208,8 @@ Phase 2 — Discovery config cleanup (always offered):
 Use this when you want to decomission an instance.
 
 ```bash
-ec2d i-0eb21f1663a769f4e
-ec2d --region us-east-1 i-0eb21f1663a769f4e
+ec2d i-0123456789abcdef0
+ec2d --region us-east-1 i-0123456789abcdef0
 ec2d                     # interactive — fzf picker
 ```
 
